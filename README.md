@@ -18,17 +18,9 @@ Seed packets are full of timing: start six to eight weeks before the last frost,
 - **Log what really happened.** Sowed a week late? Every date after it moves to match.
 - **Check "this week"** to see what the garden needs from you right now.
 
-## Under the hood
-
-- **The scheduler is a pure function.** Frost dates, timing rules and what you've logged go in; dates come out. No database, no clock, so it's easy to test.
-- **Calendar dates have no time zone.** A sowing date is a day, not an instant, so your calendar never slips a day when you travel.
-- **History is append-only.** Fixing a mistake adds an entry instead of rewriting one, so the season's record stays honest.
-
-More in [docs/design.md](docs/design.md).
-
 ## Stack
 
-Rust · Axum · Svelte · Postgres (Neon) · Fly.io
+Rust · Axum · Svelte
 
 ## Status
 
