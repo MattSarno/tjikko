@@ -1,7 +1,10 @@
+use std::time::Duration;
+
 use reqwest::Client;
 use serde::Serialize;
 
 const SIGN_IN_CODE_TYPE: &str = "sign-in";
+const TIMEOUT_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Serialize)]
 struct SendCode<'a> {
@@ -32,9 +35,12 @@ impl SignInCodes {
         self.client
             .post(format!("{}/email-otp/send-verification-otp", self.neon_url))
             .json(&body)
+            .timeout(TIMEOUT_WAIT)
             .send()
             .await
-            .map_err(|error| format!("Could not reach Neon to send a sign-in code.\n{error:?}"))?;
+            .map_err(|error| format!("Could not reach Neon to send a sign-in code.\n{error:?}"))?
+            .error_for_status()
+            .map_err(|error| format!("Neon did not send the sign-in code.\n{error:?}"))?;
 
         Ok(())
     }
