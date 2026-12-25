@@ -5,7 +5,10 @@ use axum::{
 use axum_extra::extract::CookieJar;
 use sqlx::PgPool;
 
-use super::{User, find_user, session_id::SessionId};
+use super::{
+    User, find_user,
+    session_id::{SESSION_COOKIE, SessionId},
+};
 
 pub struct CurrentUser(pub User);
 
@@ -14,7 +17,7 @@ impl FromRequestParts<PgPool> for CurrentUser {
 
     async fn from_request_parts(parts: &mut Parts, pool: &PgPool) -> Result<Self, StatusCode> {
         let cookies = CookieJar::from_headers(&parts.headers);
-        let Some(cookie) = cookies.get("__Host-session") else {
+        let Some(cookie) = cookies.get(SESSION_COOKIE) else {
             return Err(StatusCode::UNAUTHORIZED);
         };
         let session_id = SessionId::from(cookie.value().to_string());

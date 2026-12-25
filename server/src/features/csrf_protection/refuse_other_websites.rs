@@ -8,6 +8,9 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
+const SEC_FETCH_SITE: &str = "Sec-Fetch-Site";
+const OUR_SITE: &str = "same-origin";
+
 pub async fn refuse_other_websites(request: Request, next: Next) -> Response {
     let only_reads = request.method().is_safe();
 
@@ -19,8 +22,8 @@ pub async fn refuse_other_websites(request: Request, next: Next) -> Response {
 }
 
 fn is_same_origin(headers: &HeaderMap) -> bool {
-    match headers.get("Sec-Fetch-Site") {
-        Some(site) => site == "same-origin",
+    match headers.get(SEC_FETCH_SITE) {
+        Some(site) => site == OUR_SITE,
         None => origin_matches_host(headers),
     }
 }

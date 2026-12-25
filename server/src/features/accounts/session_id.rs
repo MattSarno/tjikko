@@ -1,5 +1,7 @@
 use sha2::{Digest, Sha256};
 
+pub const SESSION_COOKIE: &str = "__Host-session";
+
 pub struct SessionId(String);
 
 impl SessionId {

@@ -1,6 +1,8 @@
 use reqwest::Client;
 use serde::Serialize;
 
+const SIGN_IN_CODE_TYPE: &str = "sign-in";
+
 #[derive(Serialize)]
 struct SendCode<'a> {
     email: &'a str,
@@ -24,7 +26,7 @@ impl SignInCodes {
     pub async fn send(&self, email: &str) -> Result<(), String> {
         let body = SendCode {
             email,
-            r#type: "sign-in",
+            r#type: SIGN_IN_CODE_TYPE,
         };
 
         self.client
