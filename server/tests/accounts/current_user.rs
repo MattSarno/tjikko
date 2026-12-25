@@ -20,7 +20,7 @@ async fn visitor_without_session_is_unauthorized(pool: PgPool) {
 
 #[sqlx::test]
 async fn unknown_session_has_no_user(pool: PgPool) {
-    sign_in(&pool, "neon-fern", "fern@example.com").await;
+    sign_in(&pool, "fern-id", "fern@example.com").await;
 
     let made_up = "a".repeat(64);
     assert_eq!(email_shown(&pool, &made_up).await, None);
@@ -28,7 +28,7 @@ async fn unknown_session_has_no_user(pool: PgPool) {
 
 #[sqlx::test]
 async fn stored_hash_cannot_sign_in(pool: PgPool) {
-    let session = sign_in(&pool, "neon-fern", "fern@example.com").await;
+    let session = sign_in(&pool, "fern-id", "fern@example.com").await;
 
     let (as_hex, as_text): (String, String) =
         sqlx::query_as("SELECT encode(id_hash, 'hex'), encode(id_hash, 'escape') FROM sessions")

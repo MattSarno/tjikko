@@ -3,41 +3,76 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use axum::{Json, Router, extract::State, http::StatusCode, routing::post};
+use axum::{
+    Json, Router,
+    extract::{Request, State},
+    http::{StatusCode, header::ORIGIN},
+    middleware::{Next, from_fn},
+    response::{IntoResponse, Response},
+    routing::post,
+};
 use tokio::net::TcpListener;
+
+pub const RIGHT_CODE: &str = "123456";
+pub const EXPIRED_CODE: &str = "222222";
+pub const CODE_WITH_TOO_MANY_TRIES: &str = "333333";
 
 pub struct PretendNeon {
     pub url: String,
+    history: History,
+}
+
+#[derive(Clone, Default)]
+struct History {
     emailed: Arc<Mutex<Vec<String>>>,
+    signed_in: Arc<Mutex<Vec<String>>>,
 }
 
 impl PretendNeon {
     pub async fn start() -> Self {
-        let emailed = Arc::new(Mutex::new(Vec::new()));
+        let history = History::default();
         let router = Router::new()
             .route(
                 "/neondb/auth/email-otp/send-verification-otp",
                 post(send_code),
             )
-            .with_state(emailed.clone());
+            .route("/neondb/auth/sign-in/email-otp", post(check_code))
+            .layer(from_fn(require_origin))
+            .with_state(history.clone());
 
         Self {
             url: serve(router).await,
-            emailed,
+            history,
         }
     }
 
     pub async fn start_broken() -> Self {
-        let router = Router::new().fallback(|| async { StatusCode::INTERNAL_SERVER_ERROR });
+        Self::start_always_responding(StatusCode::INTERNAL_SERVER_ERROR, "").await
+    }
+
+    pub async fn start_with_unexpected_responses() -> Self {
+        Self::start_always_responding(StatusCode::OK, r#"{"unexpected":true}"#).await
+    }
+
+    pub async fn start_distrusting_server() -> Self {
+        Self::start_always_responding(StatusCode::FORBIDDEN, r#"{"code":"INVALID_ORIGIN"}"#).await
+    }
+
+    pub async fn start_overloaded() -> Self {
+        Self::start_always_responding(StatusCode::TOO_MANY_REQUESTS, "").await
+    }
+
+    async fn start_always_responding(status: StatusCode, body: &'static str) -> Self {
+        let router = Router::new().fallback(move || async move { (status, body) });
 
         Self {
             url: serve(router).await,
-            emailed: Arc::default(),
+            history: History::default(),
         }
     }
 
     pub fn emailed(&self) -> Vec<String> {
-        self.emailed.lock().unwrap().clone()
+        self.history.emailed.lock().unwrap().clone()
     }
 }
 
@@ -49,8 +84,16 @@ async fn serve(router: Router) -> String {
     format!("http://{address}/neondb/auth")
 }
 
+async fn require_origin(request: Request, next: Next) -> Response {
+    if request.headers().contains_key(ORIGIN) {
+        next.run(request).await
+    } else {
+        refuse(StatusCode::FORBIDDEN, "MISSING_OR_NULL_ORIGIN")
+    }
+}
+
 async fn send_code(
-    State(emailed): State<Arc<Mutex<Vec<String>>>>,
+    State(history): State<History>,
     Json(body): Json<HashMap<String, String>>,
 ) -> Result<&'static str, StatusCode> {
     if body.get("type").map(String::as_str) != Some("sign-in") {
@@ -58,7 +101,39 @@ async fn send_code(
     }
 
     let email = body.get("email").ok_or(StatusCode::BAD_REQUEST)?;
-    emailed.lock().unwrap().push(email.clone());
+    history.emailed.lock().unwrap().push(email.clone());
 
     Ok(r#"{"success":true}"#)
+}
+
+async fn check_code(
+    State(history): State<History>,
+    Json(body): Json<HashMap<String, String>>,
+) -> Response {
+    let (Some(email), Some(code)) = (body.get("email"), body.get("otp")) else {
+        return refuse(StatusCode::BAD_REQUEST, "VALIDATION_ERROR");
+    };
+
+    match code.as_str() {
+        RIGHT_CODE => use_right_code(&history, email),
+        EXPIRED_CODE => refuse(StatusCode::BAD_REQUEST, "OTP_EXPIRED"),
+        CODE_WITH_TOO_MANY_TRIES => refuse(StatusCode::FORBIDDEN, "TOO_MANY_ATTEMPTS"),
+        _ => refuse(StatusCode::BAD_REQUEST, "INVALID_OTP"),
+    }
+}
+
+fn use_right_code(history: &History, email: &str) -> Response {
+    let mut signed_in = history.signed_in.lock().unwrap();
+    if signed_in.iter().any(|earlier| earlier == email) {
+        return refuse(StatusCode::BAD_REQUEST, "INVALID_OTP");
+    }
+    signed_in.push(email.to_string());
+
+    let (name, _domain) = email.split_once('@').unwrap();
+    format!(r#"{{"token":"neon-token","user":{{"id":"{name}-id","email":"{email}"}}}}"#)
+        .into_response()
+}
+
+fn refuse(status: StatusCode, code: &str) -> Response {
+    (status, format!(r#"{{"code":"{code}"}}"#)).into_response()
 }

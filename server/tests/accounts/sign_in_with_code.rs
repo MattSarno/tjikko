@@ -1,0 +1,185 @@
+use axum::{
+    body::Body,
+    http::{
+        Request, StatusCode,
+        header::{CONTENT_TYPE, COOKIE, SET_COOKIE},
+    },
+    response::Response,
+};
+use sqlx::PgPool;
+use tower::ServiceExt;
+
+use crate::{
+    browser::{email_shown, sign_in},
+    pretend_neon::{CODE_WITH_TOO_MANY_TRIES, EXPIRED_CODE, PretendNeon, RIGHT_CODE},
+};
+
+#[sqlx::test]
+async fn right_code_signs_in(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+
+    let session = session_id(&response);
+    let email = email_shown(&pool, &session).await;
+    assert_eq!(email.as_deref(), Some("fern@example.com"));
+}
+
+#[sqlx::test]
+async fn signing_in_with_new_email_keeps_same_account(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let earlier_session = sign_in(&pool, "fern-id", "fern@old.example.com").await;
+
+    sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    let email = email_shown(&pool, &earlier_session).await;
+    assert_eq!(email.as_deref(), Some("fern@example.com"));
+}
+
+#[sqlx::test]
+async fn session_cookie_is_locked_down(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    let cookie = session_cookie(&response).expect("no session cookie was set");
+    let rules: Vec<&str> = cookie.split("; ").skip(1).collect();
+    for rule in ["HttpOnly", "Secure", "SameSite=Lax", "Path=/"] {
+        assert!(rules.contains(&rule), "{rule} is missing from {rules:?}");
+    }
+}
+
+#[sqlx::test]
+async fn wrong_code_does_not_sign_in(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let response = sign_in_with_code(&pool, &neon, "000000").await;
+
+    assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
+}
+
+#[sqlx::test]
+async fn expired_code_does_not_sign_in(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let response = sign_in_with_code(&pool, &neon, EXPIRED_CODE).await;
+
+    assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
+}
+
+#[sqlx::test]
+async fn code_with_too_many_tries_does_not_sign_in(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let response = sign_in_with_code(&pool, &neon, CODE_WITH_TOO_MANY_TRIES).await;
+
+    assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
+}
+
+#[sqlx::test]
+async fn broken_auth_provider_does_not_sign_in(pool: PgPool) {
+    let neon = PretendNeon::start_broken().await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
+}
+
+#[sqlx::test]
+async fn unexpected_auth_provider_response_does_not_sign_in(pool: PgPool) {
+    let neon = PretendNeon::start_with_unexpected_responses().await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
+}
+
+#[sqlx::test]
+async fn used_code_does_not_sign_in_again(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
+}
+
+#[sqlx::test]
+async fn distrusting_auth_provider_is_not_reported_as_bad_code(pool: PgPool) {
+    let neon = PretendNeon::start_distrusting_server().await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
+}
+
+#[sqlx::test]
+async fn overloaded_auth_provider_is_not_reported_as_bad_code(pool: PgPool) {
+    let neon = PretendNeon::start_overloaded().await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
+}
+
+#[sqlx::test]
+async fn signing_in_replaces_existing_session_id(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let planted = sign_in(&pool, "attacker-id", "attacker@example.com").await;
+
+    let mut request = sign_in_request(RIGHT_CODE, "same-origin");
+    let cookie = format!("__Host-session={planted}").parse().unwrap();
+    request.headers_mut().insert(COOKIE, cookie);
+    let response = send(&pool, &neon, request).await;
+
+    assert_ne!(session_id(&response), planted);
+    let shown_to_attacker = email_shown(&pool, &planted).await;
+    assert_ne!(shown_to_attacker.as_deref(), Some("fern@example.com"));
+}
+
+#[sqlx::test]
+async fn other_website_cannot_sign_in(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let request = sign_in_request(RIGHT_CODE, "cross-site");
+    let response = send(&pool, &neon, request).await;
+
+    assert_not_signed_in(&response, StatusCode::FORBIDDEN);
+}
+
+async fn sign_in_with_code(pool: &PgPool, neon: &PretendNeon, code: &str) -> Response {
+    send(pool, neon, sign_in_request(code, "same-origin")).await
+}
+
+fn sign_in_request(code: &str, sent_from: &str) -> Request<Body> {
+    let body = format!(r#"{{"email":"fern@example.com","code":"{code}"}}"#);
+
+    Request::post("/api/session")
+        .header("Sec-Fetch-Site", sent_from)
+        .header(CONTENT_TYPE, "application/json")
+        .body(Body::from(body))
+        .unwrap()
+}
+
+async fn send(pool: &PgPool, neon: &PretendNeon, request: Request<Body>) -> Response {
+    let app = server::app(pool.clone(), neon.url.clone());
+    app.oneshot(request).await.unwrap()
+}
+
+fn session_cookie(response: &Response) -> Option<&str> {
+    let cookie = response.headers().get(SET_COOKIE)?;
+    Some(cookie.to_str().unwrap())
+}
+
+fn session_id(response: &Response) -> String {
+    let cookie = session_cookie(response).expect("no session cookie was set");
+    let (name_and_id, _rules) = cookie.split_once("; ").unwrap();
+    let id = name_and_id.strip_prefix("__Host-session=").unwrap();
+    id.to_string()
+}
+
+fn assert_not_signed_in(response: &Response, status: StatusCode) {
+    assert_eq!(response.status(), status);
+    assert_eq!(session_cookie(response), None);
+}

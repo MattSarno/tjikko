@@ -70,7 +70,7 @@ async fn unsent_code_is_reported(pool: PgPool) {
 #[sqlx::test]
 async fn asking_for_code_hides_who_has_account(pool: PgPool) {
     let neon = PretendNeon::start().await;
-    sign_in(&pool, "neon-fern", "fern@example.com").await;
+    sign_in(&pool, "fern-id", "fern@example.com").await;
 
     let with_account = ask_for_code(&pool, &neon, "fern@example.com").await;
     let without_account = ask_for_code(&pool, &neon, "moss@example.com").await;
