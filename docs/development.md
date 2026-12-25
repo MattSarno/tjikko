@@ -2,11 +2,19 @@
 
 ## Setup
 
-You need stable Rust, Node at the version in `web/.node-version`, and pnpm (`npm install -g pnpm`), which switches itself to the version in `web/package.json`.
+You need:
+- Stable Rust
+- Postgres 18 running locally, with a login that can create databases
+- Node at the version in `web/.node-version`
+- pnpm (`npm install -g pnpm`), which switches itself to the version in `web/package.json`
 
-1. Start the server, from `server/`: `cargo run`
-2. Start the web app, from `web/`: `pnpm install`, then `pnpm dev`
-3. Open http://localhost:5173. If the homepage shows a version number, the two are talking.
+Then:
+
+1. Create the database, once: `createdb tjikko`
+2. Tell the server where it is: `export DATABASE_URL=postgres:///tjikko`
+3. Start the server, from `server/`: `cargo run`
+4. Start the web app, from `web/`: `pnpm install`, then `pnpm dev`
+5. Open http://localhost:5173. If the homepage shows a version number, the two are talking.
 
 The server listens on port 8080. Set `PORT` to change it, and update the proxy in `web/vite.config.ts` to match.
 
@@ -16,7 +24,7 @@ Every feature tests its business rules: the things that would be wrong for the g
 
 - **Private data:** every endpoint that reads or writes a user's data gets a test that another user cannot reach it.
 - **Dates:** pass "now" and "today" in, never read them from the clock. Test date logic in time zones on both sides of UTC, such as Denver and Kiritimati, because a machine set to UTC hides the bugs.
-- **Database:** use a real local one, never a shared or cloud one.
+- **Database:** use a real local one, never a shared or cloud one. `#[sqlx::test]` gives each test its own empty database, using `DATABASE_URL` to reach Postgres.
 - **Test data:** use invented gardens, never real ones.
 
 ## Conventions
