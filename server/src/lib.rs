@@ -5,6 +5,10 @@ use sqlx::PgPool;
 
 use features::accounts;
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "this is where features register their routes"
+)]
 pub fn app(pool: PgPool) -> Router {
     let router = Router::new()
         .route("/health", get(health))
