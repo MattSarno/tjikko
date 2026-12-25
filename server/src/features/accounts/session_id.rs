@@ -16,6 +16,10 @@ impl SessionId {
         Ok(Self(hex))
     }
 
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
     pub(super) fn hash(&self) -> Vec<u8> {
         Sha256::digest(&self.0).to_vec()
     }
