@@ -1,20 +1,42 @@
 use axum::{
     extract::Request,
-    http::StatusCode,
+    http::{
+        HeaderMap, HeaderValue, StatusCode,
+        header::{HOST, ORIGIN},
+    },
     middleware::Next,
     response::{IntoResponse, Response},
 };
 
 pub async fn refuse_other_websites(request: Request, next: Next) -> Response {
     let only_reads = request.method().is_safe();
-    let from_tjikko = request
-        .headers()
-        .get("Sec-Fetch-Site")
-        .is_some_and(|site| site == "same-origin");
 
-    if only_reads || from_tjikko {
+    if only_reads || is_same_origin(request.headers()) {
         next.run(request).await
     } else {
         StatusCode::FORBIDDEN.into_response()
     }
+}
+
+fn is_same_origin(headers: &HeaderMap) -> bool {
+    match headers.get("Sec-Fetch-Site") {
+        Some(site) => site == "same-origin",
+        None => origin_matches_host(headers),
+    }
+}
+
+fn origin_matches_host(headers: &HeaderMap) -> bool {
+    let (Some(origin), Some(tjikko_host)) = (headers.get(ORIGIN), headers.get(HOST)) else {
+        return false;
+    };
+
+    match read_host(origin) {
+        Some(host) => host == tjikko_host,
+        None => false,
+    }
+}
+
+fn read_host(origin: &HeaderValue) -> Option<&str> {
+    let (_scheme, host) = origin.to_str().ok()?.split_once("://")?;
+    Some(host)
 }
