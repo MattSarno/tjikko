@@ -30,7 +30,8 @@ Every feature tests its business rules: the things that would be wrong for the g
 ## Conventions
 
 - **Tests** live in the `tests/` folder of `server/` or `web/`, never in the source file.
-- **Server features** each get one module in `server/src/features/`.
+- **Server features** each get one folder in `server/src/features/`, with one file per operation. Its `mod.rs` only lists what the feature offers the rest of the app.
+- **Server tests** mirror the features, such as `server/tests/accounts/` for `server/src/features/accounts/`.
 - **Web features** each get one folder in `web/src/features/`. The design system is a feature too.
 - **The top of `src/`** only holds what starts the app and puts the features together.
 - **No catch-all folders**, such as `components`, `lib`, `shared` or `utils`. Shared code belongs to the feature it is about, and other features use it from there.

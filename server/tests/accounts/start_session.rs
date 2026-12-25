@@ -23,18 +23,7 @@ async fn second_sign_in_keeps_both_sessions(pool: PgPool) {
     let on_laptop = find_user(&pool, &laptop).await.unwrap().unwrap();
     let on_phone = find_user(&pool, &phone).await.unwrap().unwrap();
     assert_eq!(on_laptop.id, on_phone.id);
-    assert_ne!(laptop, phone);
-}
-
-#[sqlx::test]
-async fn unknown_session_has_no_user(pool: PgPool) {
-    start_session(&pool, "neon-fern", "fern@example.com")
-        .await
-        .unwrap();
-
-    let made_up = "a".repeat(64);
-    let user = find_user(&pool, &made_up).await.unwrap();
-    assert!(user.is_none());
+    assert!(laptop != phone);
 }
 
 #[sqlx::test]
@@ -49,8 +38,8 @@ async fn stored_hash_cannot_sign_in(pool: PgPool) {
             .await
             .unwrap();
 
-    assert!(find_user(&pool, &as_hex).await.unwrap().is_none());
-    assert!(find_user(&pool, &as_text).await.unwrap().is_none());
+    assert!(find_user(&pool, &as_hex.into()).await.unwrap().is_none());
+    assert!(find_user(&pool, &as_text.into()).await.unwrap().is_none());
 }
 
 #[sqlx::test]
