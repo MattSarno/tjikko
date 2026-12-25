@@ -6,8 +6,8 @@ use server::features::accounts::start_session;
 use sqlx::PgPool;
 use tower::ServiceExt;
 
-pub async fn sign_in(pool: &PgPool, neon_id: &str, email: &str) -> String {
-    let session_id = start_session(pool, neon_id, email).await.unwrap();
+pub async fn sign_in(pool: &PgPool, auth_provider_id: &str, email: &str) -> String {
+    let session_id = start_session(pool, auth_provider_id, email).await.unwrap();
     session_id.as_str().to_string()
 }
 

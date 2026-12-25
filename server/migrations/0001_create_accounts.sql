@@ -1,7 +1,7 @@
 CREATE TABLE users (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    neon_id TEXT NOT NULL UNIQUE,
-    -- not unique: people are matched on neon_id, never on email
+    auth_provider_id TEXT NOT NULL UNIQUE,
+    -- not unique: people are matched on auth_provider_id, never on email
     email TEXT NOT NULL
 );
 

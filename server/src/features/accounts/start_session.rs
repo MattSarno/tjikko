@@ -4,15 +4,15 @@ use super::session_id::SessionId;
 
 pub async fn start_session(
     pool: &PgPool,
-    neon_id: &str,
+    auth_provider_id: &str,
     email: &str,
 ) -> Result<SessionId, sqlx::Error> {
     let user_id: i64 = sqlx::query_scalar(
-        "INSERT INTO users (neon_id, email) VALUES ($1, $2)
-         ON CONFLICT (neon_id) DO UPDATE SET email = EXCLUDED.email
+        "INSERT INTO users (auth_provider_id, email) VALUES ($1, $2)
+         ON CONFLICT (auth_provider_id) DO UPDATE SET email = EXCLUDED.email
          RETURNING id",
     )
-    .bind(neon_id)
+    .bind(auth_provider_id)
     .bind(email)
     .fetch_one(pool)
     .await?;
