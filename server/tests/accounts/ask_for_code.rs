@@ -39,6 +39,26 @@ async fn other_website_cannot_ask_for_code(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn older_browser_can_ask_for_code(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let status = ask_from_older_browser(pool, &neon, "http://localhost:5173").await;
+
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(neon.emailed(), ["fern@example.com"]);
+}
+
+#[sqlx::test]
+async fn other_website_in_older_browser_cannot_ask_for_code(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let status = ask_from_older_browser(pool, &neon, "https://evil.example").await;
+
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(neon.emailed().is_empty());
+}
+
+#[sqlx::test]
 async fn unsent_code_is_reported(pool: PgPool) {
     let neon = PretendNeon::start_broken().await;
 
@@ -68,6 +88,18 @@ async fn ask_for_code(pool: &PgPool, neon: &PretendNeon, email: &str) -> StatusC
         .body(Body::from(format!(r#"{{"email":"{email}"}}"#)))
         .unwrap();
     let app = server::app(pool.clone(), neon.url.clone());
+
+    app.oneshot(request).await.unwrap().status()
+}
+
+async fn ask_from_older_browser(pool: PgPool, neon: &PretendNeon, website: &str) -> StatusCode {
+    let request = Request::post("/api/sign-in-code")
+        .header(HOST, "localhost:5173")
+        .header(ORIGIN, website)
+        .header(CONTENT_TYPE, "application/json")
+        .body(Body::from(r#"{"email":"fern@example.com"}"#))
+        .unwrap();
+    let app = server::app(pool, neon.url.clone());
 
     app.oneshot(request).await.unwrap().status()
 }
