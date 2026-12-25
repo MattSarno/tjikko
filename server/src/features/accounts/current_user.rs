@@ -1,7 +1,8 @@
 use axum::{
     extract::FromRequestParts,
-    http::{HeaderMap, StatusCode, header::COOKIE, request::Parts},
+    http::{StatusCode, request::Parts},
 };
+use axum_extra::extract::CookieJar;
 use sqlx::PgPool;
 
 use super::{User, find_user, session_id::SessionId};
@@ -12,9 +13,11 @@ impl FromRequestParts<PgPool> for CurrentUser {
     type Rejection = StatusCode;
 
     async fn from_request_parts(parts: &mut Parts, pool: &PgPool) -> Result<Self, StatusCode> {
-        let Some(session_id) = read_session_cookie(&parts.headers) else {
+        let cookies = CookieJar::from_headers(&parts.headers);
+        let Some(cookie) = cookies.get("__Host-session") else {
             return Err(StatusCode::UNAUTHORIZED);
         };
+        let session_id = SessionId::from(cookie.value().to_string());
 
         match find_user(pool, &session_id).await {
             Ok(Some(user)) => Ok(Self(user)),
@@ -25,16 +28,4 @@ impl FromRequestParts<PgPool> for CurrentUser {
             }
         }
     }
-}
-
-fn read_session_cookie(headers: &HeaderMap) -> Option<SessionId> {
-    let cookies = headers.get(COOKIE)?.to_str().ok()?;
-
-    for cookie in cookies.split("; ") {
-        if let Some(id) = cookie.strip_prefix("__Host-session=") {
-            return Some(SessionId::from(id.to_string()));
-        }
-    }
-
-    None
 }
