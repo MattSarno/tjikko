@@ -4,10 +4,7 @@ use axum::{
 };
 use sqlx::PgPool;
 
-use super::{
-    find_user::{User, find_user},
-    session_id::SessionId,
-};
+use super::{User, find_user, session_id::SessionId};
 
 pub struct CurrentUser(pub User);
 
