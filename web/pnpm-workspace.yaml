@@ -1,0 +1,8 @@
+# Only install versions that have been public for a week, so hijacked releases get caught first.
+minimumReleaseAge: 10080
+
+# Refuse a version that was published with weaker proof of origin than earlier ones.
+trustPolicy: no-downgrade
+
+# Pin exact versions when adding a dependency.
+savePrefix: ""
