@@ -1,3 +1,5 @@
+pub mod features;
+
 use axum::{Router, routing::get};
 
 /// Builds the application router.
