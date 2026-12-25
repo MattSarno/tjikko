@@ -10,7 +10,10 @@ use crate::browser::{email_shown, sign_in};
 #[sqlx::test]
 async fn visitor_without_session_is_unauthorized(pool: PgPool) {
     let request = Request::get("/api/session").body(Body::empty()).unwrap();
-    let response = server::app(pool).oneshot(request).await.unwrap();
+    let response = server::app(pool, "http://localhost:1/unused".to_string())
+        .oneshot(request)
+        .await
+        .unwrap();
 
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }

@@ -16,7 +16,10 @@ pub async fn email_shown(pool: &PgPool, session_id: &str) -> Option<String> {
         .header(COOKIE, format!("__Host-session={session_id}"))
         .body(Body::empty())
         .unwrap();
-    let response = server::app(pool.clone()).oneshot(request).await.unwrap();
+    let response = server::app(pool.clone(), "http://localhost:1/unused".to_string())
+        .oneshot(request)
+        .await
+        .unwrap();
 
     if response.status() == StatusCode::UNAUTHORIZED {
         return None;

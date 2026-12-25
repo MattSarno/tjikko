@@ -16,7 +16,9 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}"))
         .await
         .unwrap();
-    axum::serve(listener, server::app(pool)).await.unwrap();
+    axum::serve(listener, server::app(pool, String::new()))
+        .await
+        .unwrap();
 }
 
 async fn connect_to_database() -> Result<PgPool, String> {
