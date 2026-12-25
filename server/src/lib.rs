@@ -1,9 +1,9 @@
 pub mod features;
 
-use axum::{Router, routing::get};
+use axum::{Router, middleware::from_fn, routing::get};
 use sqlx::PgPool;
 
-use features::{accounts, sign_in_codes::SignInCodes};
+use features::{accounts, csrf_protection::refuse_other_websites, sign_in_codes::SignInCodes};
 
 #[expect(
     clippy::disallowed_methods,
@@ -15,7 +15,9 @@ pub fn app(pool: PgPool, neon_url: String) -> Router {
         .route("/api/version", get(version));
 
     let codes = SignInCodes::new(neon_url);
-    accounts::register_routes(router, codes).with_state(pool)
+    accounts::register_routes(router, codes)
+        .layer(from_fn(refuse_other_websites))
+        .with_state(pool)
 }
 
 async fn health() -> &'static str {
