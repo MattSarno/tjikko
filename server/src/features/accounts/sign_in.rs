@@ -25,7 +25,8 @@ pub async fn sign_in(
         .map_err(|message| {
             eprintln!("{message}");
             StatusCode::BAD_GATEWAY
-        })?;
+        })?
+        .ok_or(StatusCode::UNAUTHORIZED)?;
 
     let session_id = start_session(&pool, &user.auth_provider_id, &user.email)
         .await

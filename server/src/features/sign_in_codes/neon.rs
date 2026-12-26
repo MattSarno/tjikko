@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 const SEND_CODE_PATH: &str = "/email-otp/send-verification-otp";
 const VERIFY_CODE_PATH: &str = "/sign-in/email-otp";
 const SIGN_IN_CODE_TYPE: &str = "sign-in";
+const BAD_CODE_REASONS: [&str; 3] = ["INVALID_OTP", "OTP_EXPIRED", "TOO_MANY_ATTEMPTS"];
 const TIMEOUT_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Serialize)]
@@ -23,6 +24,12 @@ struct VerifyCode<'a> {
 #[derive(Deserialize)]
 struct VerifiedCode {
     user: VerifiedUser,
+}
+
+#[derive(Deserialize)]
+struct Refusal {
+    #[serde(rename = "code")]
+    reason: String,
 }
 
 #[derive(Deserialize)]
@@ -64,22 +71,36 @@ impl SignInCodes {
         Ok(())
     }
 
-    pub async fn verify(&self, email: &str, code: &str) -> Result<VerifiedUser, String> {
+    pub async fn verify(&self, email: &str, code: &str) -> Result<Option<VerifiedUser>, String> {
         let body = VerifyCode { email, otp: code };
 
         let response = self
             .post(VERIFY_CODE_PATH, &body)
             .send()
             .await
-            .map_err(|error| format!("Could not reach Neon to check a sign-in code.\n{error:?}"))?
-            .error_for_status()
-            .map_err(|error| format!("Neon did not accept the sign-in code.\n{error:?}"))?;
+            .map_err(|error| format!("Could not reach Neon to check a sign-in code.\n{error:?}"))?;
+
+        let status = response.status();
+        if !status.is_success() {
+            let refusal: Refusal = response.json().await.map_err(|error| {
+                format!("Neon could not check a sign-in code: {status}.\n{error:?}")
+            })?;
+
+            if BAD_CODE_REASONS.contains(&refusal.reason.as_str()) {
+                return Ok(None);
+            }
+
+            let reason = refusal.reason;
+            return Err(format!(
+                "Neon refused to check a sign-in code: {status}, {reason}."
+            ));
+        }
 
         let verified: VerifiedCode = response.json().await.map_err(|error| {
             format!("Neon's response to a sign-in code made no sense.\n{error:?}")
         })?;
 
-        Ok(verified.user)
+        Ok(Some(verified.user))
     }
 
     fn post(&self, path: &str, body: &impl Serialize) -> RequestBuilder {
