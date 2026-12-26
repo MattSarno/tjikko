@@ -14,5 +14,5 @@ pub fn register_routes(router: Router<PgPool>, pool: PgPool, codes: SignInCodes)
             "/api/session",
             post(sign_in).with_state((pool, codes.clone())),
         )
-        .route("/api/sign-in-code", post(ask_for_code).with_state(codes))
+        .route("/api/sign-in-codes", post(ask_for_code).with_state(codes))
 }

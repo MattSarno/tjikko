@@ -27,7 +27,7 @@ async fn asking_for_code_emails_it(pool: PgPool) {
 async fn other_website_cannot_ask_for_code(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
-    let request = Request::post("/api/sign-in-code")
+    let request = Request::post("/api/sign-in-codes")
         .header(HOST, "localhost:5173")
         .header(ORIGIN, "https://evil.example")
         .header("Sec-Fetch-Site", "cross-site")
@@ -83,7 +83,7 @@ async fn asking_for_code_hides_who_has_account(pool: PgPool) {
 }
 
 async fn ask_for_code(pool: &PgPool, neon: &PretendNeon, email: &str) -> StatusCode {
-    let request = Request::post("/api/sign-in-code")
+    let request = Request::post("/api/sign-in-codes")
         .header(HOST, "localhost:5173")
         .header(ORIGIN, "http://localhost:5173")
         .header("Sec-Fetch-Site", "same-origin")
@@ -96,7 +96,7 @@ async fn ask_for_code(pool: &PgPool, neon: &PretendNeon, email: &str) -> StatusC
 }
 
 async fn ask_from_older_browser(pool: PgPool, neon: &PretendNeon, website: &str) -> StatusCode {
-    let request = Request::post("/api/sign-in-code")
+    let request = Request::post("/api/sign-in-codes")
         .header(HOST, "localhost:5173")
         .header(ORIGIN, website)
         .header(CONTENT_TYPE, "application/json")
