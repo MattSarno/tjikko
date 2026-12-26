@@ -12,9 +12,10 @@
   let progress = $state<"ready" | "checking" | "bad-code" | "unavailable">("ready");
 
   function enterCode(typed: string) {
+    const wasIncomplete = code.length < CODE_LENGTH;
     code = typed.replace(/\D/g, "").slice(0, CODE_LENGTH);
 
-    if (code.length === CODE_LENGTH) checkCode();
+    if (wasIncomplete && code.length === CODE_LENGTH) checkCode();
   }
 
   async function checkCode() {
