@@ -10,6 +10,8 @@
   --accent-hover: light-dark(#2f7052, #85cfa8);
   --on-accent: light-dark(#ffffff, #0c1a12);
   --notice-background: light-dark(#e2efe7, #1f3328);
+  --banner-background: light-dark(#1d4a36, #1a3628);
+  --on-banner: light-dark(#e8f2ec, #dcebe2);
   --error: light-dark(#9a3a1c, #f2a789);
   --error-background: light-dark(#fbece5, #3a1f15);
 
@@ -22,6 +24,7 @@
   --medium-space: 1rem;
   --large-space: 1.5rem;
 
+  --header-height: 3.75rem;
   --border-width: 1px;
   --control-radius: 0.625rem;
   --card-radius: 1rem;

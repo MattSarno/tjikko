@@ -1,13 +1,19 @@
 <script lang="ts">
   import { Alert, Button } from "../design-system";
+  import { currentPath } from "../routing";
   import { getSession } from "./session";
+  import { path as signInPath } from "./sign-in-page.svelte";
+
+  const isOnSignInPage = $derived(currentPath() === signInPath);
 </script>
 
 {#await getSession() then session}
   {#if session.status === "signed-in"}
     <span title={session.email}>{session.email}</span>
   {:else if session.status === "signed-out"}
-    <Button variant="quiet" href="/sign-in">Sign in</Button>
+    {#if !isOnSignInPage}
+      <Button variant="quiet" href={signInPath}>Sign in</Button>
+    {/if}
   {:else}
     <Alert variant="error">Sign-in unavailable</Alert>
   {/if}

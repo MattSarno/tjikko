@@ -9,6 +9,8 @@
 
 <style>
   header {
+    box-sizing: border-box;
+    min-height: var(--header-height);
     display: flex;
     align-items: center;
     justify-content: space-between;
