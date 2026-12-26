@@ -9,7 +9,7 @@ use serde::Deserialize;
 use sqlx::PgPool;
 
 use super::{SignInLimits, possible_email::is_possible_email, start_session};
-use crate::features::sign_in_codes::{SignInCodes, is_possible_code};
+use crate::features::sign_in_codes::{CodeCheck, SignInCodes, is_possible_code};
 
 #[derive(Deserialize)]
 pub struct SignInRequest {
@@ -28,14 +28,19 @@ pub async fn sign_in(
 
     limits.count_code_try(&request.email, &headers).await?;
 
-    let user = codes
+    let check = codes
         .verify(&request.email, &request.code)
         .await
         .map_err(|message| {
             eprintln!("{message}");
             StatusCode::BAD_GATEWAY
-        })?
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+        })?;
+
+    let user = match check {
+        CodeCheck::Right(user) => user,
+        CodeCheck::Bad => return Err(StatusCode::UNAUTHORIZED.into()),
+        CodeCheck::LimitReached => return Err(StatusCode::TOO_MANY_REQUESTS.into()),
+    };
 
     let session_id = start_session(&pool, &user.auth_provider_id, &user.email)
         .await

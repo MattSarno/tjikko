@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use reqwest::{Client, RequestBuilder, header::ORIGIN, redirect::Policy};
+use reqwest::{Client, RequestBuilder, StatusCode, header::ORIGIN, redirect::Policy};
 use serde::{Deserialize, Serialize};
 
 pub const CODE_LENGTH: usize = 6;
@@ -10,6 +10,17 @@ const VERIFY_CODE_PATH: &str = "/sign-in/email-otp";
 const SIGN_IN_CODE_TYPE: &str = "sign-in";
 const BAD_CODE_REASONS: [&str; 3] = ["INVALID_OTP", "OTP_EXPIRED", "TOO_MANY_ATTEMPTS"];
 const TIMEOUT_WAIT: Duration = Duration::from_secs(10);
+
+pub enum CodeDelivery {
+    Sent,
+    LimitReached,
+}
+
+pub enum CodeCheck {
+    Right(VerifiedUser),
+    Bad,
+    LimitReached,
+}
 
 #[derive(Clone)]
 pub struct SignInCodes {
@@ -32,7 +43,7 @@ impl SignInCodes {
         }
     }
 
-    pub async fn send(&self, email: &str) -> Result<(), String> {
+    pub async fn send(&self, email: &str) -> Result<CodeDelivery, String> {
         let body = SendCode {
             email,
             r#type: SIGN_IN_CODE_TYPE,
@@ -45,14 +56,18 @@ impl SignInCodes {
             .map_err(|error| format!("Could not reach Neon to send a sign-in code.\n{error:?}"))?;
 
         let status = response.status();
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            return Ok(CodeDelivery::LimitReached);
+        }
+
         if !status.is_success() {
             return Err(format!("Neon did not send the sign-in code: {status}."));
         }
 
-        Ok(())
+        Ok(CodeDelivery::Sent)
     }
 
-    pub async fn verify(&self, email: &str, code: &str) -> Result<Option<VerifiedUser>, String> {
+    pub async fn verify(&self, email: &str, code: &str) -> Result<CodeCheck, String> {
         let body = VerifyCode { email, otp: code };
 
         let response = self
@@ -62,13 +77,17 @@ impl SignInCodes {
             .map_err(|error| format!("Could not reach Neon to check a sign-in code.\n{error:?}"))?;
 
         let status = response.status();
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            return Ok(CodeCheck::LimitReached);
+        }
+
         if !status.is_success() {
             let refusal: Refusal = response.json().await.map_err(|_| {
                 format!("Neon could not check a sign-in code: {status}, with no readable reason.")
             })?;
 
             if BAD_CODE_REASONS.contains(&refusal.reason.as_str()) {
-                return Ok(None);
+                return Ok(CodeCheck::Bad);
             }
 
             let reason = reason_safe_to_log(&refusal.reason);
@@ -81,7 +100,7 @@ impl SignInCodes {
             format!("Neon accepted a sign-in code: {status}, but did not say whose it was.")
         })?;
 
-        Ok(Some(verified.user))
+        Ok(CodeCheck::Right(verified.user))
     }
 
     fn post(&self, path: &str, body: &impl Serialize) -> RequestBuilder {
