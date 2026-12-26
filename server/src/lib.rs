@@ -15,7 +15,7 @@ pub fn app(pool: PgPool, application_url: String, neon_url: String) -> Router {
         .route("/api/version", get(version));
 
     let codes = SignInCodes::new(application_url, neon_url);
-    accounts::register_routes(router, codes)
+    accounts::register_routes(router, pool.clone(), codes)
         .layer(from_fn(refuse_other_websites))
         .with_state(pool)
 }
