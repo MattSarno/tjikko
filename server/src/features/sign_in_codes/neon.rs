@@ -91,22 +91,22 @@ impl SignInCodes {
 
         let status = response.status();
         if !status.is_success() {
-            let refusal: Refusal = response.json().await.map_err(|error| {
-                format!("Neon could not check a sign-in code: {status}.\n{error:?}")
+            let refusal: Refusal = response.json().await.map_err(|_| {
+                format!("Neon could not check a sign-in code: {status}, with no readable reason.")
             })?;
 
             if BAD_CODE_REASONS.contains(&refusal.reason.as_str()) {
                 return Ok(None);
             }
 
-            let reason = refusal.reason;
+            let reason = reason_safe_to_log(&refusal.reason);
             return Err(format!(
                 "Neon refused to check a sign-in code: {status}, {reason}."
             ));
         }
 
-        let verified: VerifiedCode = response.json().await.map_err(|error| {
-            format!("Neon's response to a sign-in code made no sense.\n{error:?}")
+        let verified: VerifiedCode = response.json().await.map_err(|_| {
+            format!("Neon accepted a sign-in code: {status}, but did not say whose it was.")
         })?;
 
         Ok(Some(verified.user))
@@ -118,5 +118,17 @@ impl SignInCodes {
             .header(ORIGIN, &self.application_url)
             .json(body)
             .timeout(TIMEOUT_WAIT)
+    }
+}
+
+fn reason_safe_to_log(reason: &str) -> &str {
+    let looks_like_error_name = reason
+        .chars()
+        .all(|letter| letter.is_ascii_uppercase() || letter == '_');
+
+    if looks_like_error_name {
+        reason
+    } else {
+        "with a reason that is not safe to log"
     }
 }
