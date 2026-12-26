@@ -33,7 +33,7 @@ Every feature tests its business rules: the things that would be wrong for the g
 
 - **Tests** live in the `tests/` folder of `server/` or `web/`, never in the source file.
 - **Server features** each get one folder in `server/src/features/`, with one file per operation. In its `mod.rs`, `pub use` marks everything the feature offers the rest of the app.
-- **Rust files** go in the same order: constants, then what other files use, then private helpers.
+- **Rust files** go in the same order: constants, structs, enums, then functions, with `impl` blocks counting as functions. Within each, public comes before private, and anything comes before the things it uses.
 - **Outside services**, such as Neon, each get their own feature, named after what it does for us. Only that feature knows which service is behind it, so no other feature has to change when the service does.
 - **Routes** belong to their feature. Each feature with routes has a `register_routes` that only `server/src/lib.rs` calls. Clippy refuses it anywhere else, and a test in `server/tests/architecture.rs` fails until a new feature is on Clippy's list.
 - **Server tests** mirror the features, such as `server/tests/accounts/` for `server/src/features/accounts/`.

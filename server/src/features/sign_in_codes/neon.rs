@@ -18,6 +18,36 @@ pub struct SignInCodes {
     client: Client,
 }
 
+#[derive(Deserialize)]
+pub struct VerifiedUser {
+    #[serde(rename = "id")]
+    pub auth_provider_id: String,
+    pub email: String,
+}
+
+#[derive(Serialize)]
+struct SendCode<'a> {
+    email: &'a str,
+    r#type: &'a str,
+}
+
+#[derive(Serialize)]
+struct VerifyCode<'a> {
+    email: &'a str,
+    otp: &'a str,
+}
+
+#[derive(Deserialize)]
+struct VerifiedCode {
+    user: VerifiedUser,
+}
+
+#[derive(Deserialize)]
+struct Refusal {
+    #[serde(rename = "code")]
+    reason: String,
+}
+
 impl SignInCodes {
     pub fn new(application_url: String, neon_url: String) -> Self {
         let client = Client::builder()
@@ -93,38 +123,8 @@ impl SignInCodes {
     }
 }
 
-#[derive(Deserialize)]
-pub struct VerifiedUser {
-    #[serde(rename = "id")]
-    pub auth_provider_id: String,
-    pub email: String,
-}
-
 pub fn is_possible_code(code: &str) -> bool {
     code.len() == CODE_LENGTH && code.chars().all(|digit| digit.is_ascii_digit())
-}
-
-#[derive(Serialize)]
-struct SendCode<'a> {
-    email: &'a str,
-    r#type: &'a str,
-}
-
-#[derive(Serialize)]
-struct VerifyCode<'a> {
-    email: &'a str,
-    otp: &'a str,
-}
-
-#[derive(Deserialize)]
-struct VerifiedCode {
-    user: VerifiedUser,
-}
-
-#[derive(Deserialize)]
-struct Refusal {
-    #[serde(rename = "code")]
-    reason: String,
 }
 
 fn reason_safe_to_log(reason: &str) -> &str {
