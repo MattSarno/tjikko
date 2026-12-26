@@ -15,7 +15,7 @@ async fn start_server() -> Result<(), String> {
     let pool = connect_to_database().await?;
 
     let port = env::var("PORT").unwrap_or_else(|_| "8080".to_string());
-    let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}"))
+    let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}"))
         .await
         .unwrap();
     axum::serve(listener, server::app(pool, application_url, String::new()))
