@@ -2,6 +2,7 @@ mod ask_for_code;
 mod current_user;
 mod find_user;
 mod get_session;
+mod possible_email;
 mod routes;
 mod session_id;
 mod sign_in;
