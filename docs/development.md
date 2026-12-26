@@ -13,7 +13,7 @@ Then:
 1. Create the database, once: `createdb tjikko`
 2. Tell the server where it is: `export DATABASE_URL=postgres:///tjikko`
 3. Tell the server its own web address: `export APPLICATION_URL=http://localhost:5173`
-4. Tell the server where Neon Auth is: `export AUTH_PROVIDER_URL=<your Auth URL>`. In the Neon console, it is under Settings > Better Auth > Project Info.
+4. Tell the server where Neon Auth is: `export AUTH_PROVIDER_URL=<your Auth URL>`. In the Neon console, it is under Settings > Better Auth > Project Info. Keep signing up with email turned on there, or new people never get a code.
 5. Start the server, from `server/`: `cargo run`
 6. Start the web app, from `web/`: `pnpm install`, then `pnpm dev`
 7. Open http://localhost:5173. If the homepage shows a version number, the two are talking.
@@ -32,9 +32,9 @@ Every feature tests its business rules: the things that would be wrong for the g
 ## Conventions
 
 - **Tests** live in the `tests/` folder of `server/` or `web/`, never in the source file.
-- **Server features** each get one folder in `server/src/features/`, with one file per operation. Its `mod.rs` only lists what the feature offers the rest of the app.
-- **Outside services**, such as Neon, each get their own feature, named after what it does for us. Only that feature knows which service is behind it, so swapping the service changes nothing else.
-- **Routes** belong to their feature. Each feature has a `register_routes` that only `server/src/lib.rs` calls. Clippy refuses it anywhere else, and a test in `server/tests/architecture.rs` fails until a new feature is on Clippy's list.
+- **Server features** each get one folder in `server/src/features/`, with one file per operation. In its `mod.rs`, `pub use` marks everything the feature offers the rest of the app.
+- **Outside services**, such as Neon, each get their own feature, named after what it does for us. Only that feature knows which service is behind it, so no other feature has to change when the service does.
+- **Routes** belong to their feature. Each feature with routes has a `register_routes` that only `server/src/lib.rs` calls. Clippy refuses it anywhere else, and a test in `server/tests/architecture.rs` fails until a new feature is on Clippy's list.
 - **Server tests** mirror the features, such as `server/tests/accounts/` for `server/src/features/accounts/`.
 - **Web features** each get one folder in `web/src/features/`. The design system is a feature too. Each has an `index.ts` that names everything the feature offers the rest of the app, never `export *`, and the linter refuses imports that reach past it.
 - **Web pages** each declare their own `path`, and `web/src/routes.ts` lists every page. The homepage's path is in `routing` instead, so any feature can link home without depending on the home feature. Link to pages with a normal `<a href>`.

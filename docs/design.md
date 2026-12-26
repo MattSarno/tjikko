@@ -18,5 +18,5 @@ Tjikko is a web app with two parts: a server that owns the data and the logic, a
 
 ## Accounts
 
-- Neon only proves who someone is. Tjikko keeps its own users and sessions.
-- People are matched on Neon's account ID, never on email.
+- People sign in with a code sent to their email ([why](adr/0001-emailed-codes.md)).
+- Neon only sends and checks the codes. Tjikko keeps its own users and sessions ([why](adr/0002-backend-for-frontend.md)).
