@@ -1,16 +1,9 @@
 use axum::{Json, extract::State, http::StatusCode};
-use axum_extra::extract::{
-    CookieJar,
-    cookie::{Cookie, SameSite},
-};
+use axum_extra::extract::CookieJar;
 use serde::Deserialize;
 use sqlx::PgPool;
 
-use super::{
-    possible_email::is_possible_email,
-    session_id::{SESSION_COOKIE, SessionId},
-    start_session,
-};
+use super::{possible_email::is_possible_email, start_session};
 use crate::features::sign_in_codes::{SignInCodes, is_possible_code};
 
 #[derive(Deserialize)]
@@ -43,15 +36,6 @@ pub async fn sign_in(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
 
-    let cookies = CookieJar::new().add(session_cookie(&session_id));
+    let cookies = CookieJar::new().add(session_id.to_cookie());
     Ok((StatusCode::NO_CONTENT, cookies))
-}
-
-fn session_cookie(session_id: &SessionId) -> Cookie<'static> {
-    Cookie::build((SESSION_COOKIE, session_id.as_str().to_string()))
-        .path("/")
-        .http_only(true)
-        .secure(true)
-        .same_site(SameSite::Lax)
-        .build()
 }
