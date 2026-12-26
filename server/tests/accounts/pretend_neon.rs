@@ -6,9 +6,9 @@ use std::{
 use axum::{
     Json, Router,
     extract::{Request, State},
-    http::{StatusCode, header::ORIGIN},
+    http::{StatusCode, Uri, header::ORIGIN},
     middleware::{Next, from_fn},
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Redirect, Response},
     routing::post,
 };
 use tokio::net::TcpListener;
@@ -63,7 +63,19 @@ impl PretendNeon {
         Self::start_always_responding(StatusCode::TOO_MANY_REQUESTS, "").await
     }
 
-    async fn start_always_responding(status: StatusCode, body: &'static str) -> Self {
+    pub async fn start_redirecting_to(other: &PretendNeon) -> Self {
+        let other_host = other.url.strip_suffix("/neondb/auth").unwrap().to_string();
+        let router = Router::new().fallback(move |uri: Uri| async move {
+            Redirect::temporary(&format!("{other_host}{}", uri.path()))
+        });
+
+        Self {
+            url: serve(router).await,
+            history: History::default(),
+        }
+    }
+
+    pub async fn start_always_responding(status: StatusCode, body: &'static str) -> Self {
         let router = Router::new().fallback(move || async move { (status, body) });
 
         Self {
@@ -74,6 +86,10 @@ impl PretendNeon {
 
     pub fn emailed(&self) -> Vec<String> {
         self.history.emailed.lock().unwrap().clone()
+    }
+
+    pub fn signed_in(&self) -> Vec<String> {
+        self.history.signed_in.lock().unwrap().clone()
     }
 }
 

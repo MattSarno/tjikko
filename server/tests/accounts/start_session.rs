@@ -42,3 +42,11 @@ async fn same_email_does_not_share_account(pool: PgPool) {
     assert_eq!(shown_to_fern.as_deref(), Some("fern@example.com"));
     assert_eq!(shown_to_impostor.as_deref(), Some("impostor@example.com"));
 }
+
+#[sqlx::test]
+async fn session_id_is_too_long_to_guess(pool: PgPool) {
+    let session = sign_in(&pool, "fern-id", "fern@example.com").await;
+
+    let random_bits = session.len() * 4;
+    assert!(random_bits >= 128, "only {random_bits} random bits");
+}

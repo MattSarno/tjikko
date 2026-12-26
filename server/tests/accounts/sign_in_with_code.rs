@@ -6,6 +6,7 @@ use axum::{
     },
     response::Response,
 };
+use server::features::sign_in_codes::SignInCodes;
 use sqlx::PgPool;
 use tower::ServiceExt;
 
@@ -150,6 +151,65 @@ async fn other_website_cannot_sign_in(pool: PgPool) {
     assert_not_signed_in(&response, StatusCode::FORBIDDEN);
 }
 
+#[sqlx::test]
+async fn redirected_code_does_not_sign_in(pool: PgPool) {
+    let other = PretendNeon::start().await;
+    let neon = PretendNeon::start_redirecting_to(&other).await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
+    assert!(other.signed_in().is_empty());
+}
+
+#[sqlx::test]
+async fn malformed_code_is_refused_before_auth_provider(pool: PgPool) {
+    let broken = PretendNeon::start_broken().await;
+
+    for code in ["", "12345", "1234567", "12345a", "１２３４５６"] {
+        let response = sign_in_with_code(&pool, &broken, code).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "for {code:?}");
+    }
+}
+
+#[sqlx::test]
+async fn impossible_email_cannot_sign_in(pool: PgPool) {
+    let broken = PretendNeon::start_broken().await;
+
+    let mut request = sign_in_request(RIGHT_CODE, "same-origin");
+    *request.body_mut() = Body::from(r#"{"email":"fern","code":"123456"}"#);
+    let response = send(&pool, &broken, request).await;
+
+    assert_not_signed_in(&response, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn unreadable_refusal_keeps_email_and_code_out_of_log() {
+    let body = r#""fern@example.com 123456""#;
+    let neon = PretendNeon::start_always_responding(StatusCode::BAD_REQUEST, body).await;
+
+    assert_no_email_or_code(&message_to_log(&neon).await);
+}
+
+#[tokio::test]
+async fn unreadable_success_keeps_email_and_code_out_of_log() {
+    let body = r#""fern@example.com 123456""#;
+    let neon = PretendNeon::start_always_responding(StatusCode::OK, body).await;
+
+    assert_no_email_or_code(&message_to_log(&neon).await);
+}
+
+#[tokio::test]
+async fn refusal_reason_cannot_put_private_details_or_fake_lines_in_log() {
+    let body = r#"{"code":"fern@example.com 123456\nfake line"}"#;
+    let neon = PretendNeon::start_always_responding(StatusCode::BAD_REQUEST, body).await;
+
+    let message = message_to_log(&neon).await;
+
+    assert_no_email_or_code(&message);
+    assert!(!message.lines().any(|line| line.starts_with("fake line")));
+}
+
 async fn sign_in_with_code(pool: &PgPool, neon: &PretendNeon, code: &str) -> Response {
     send(pool, neon, sign_in_request(code, "same-origin")).await
 }
@@ -184,4 +244,15 @@ fn session_id(response: &Response) -> String {
 fn assert_not_signed_in(response: &Response, status: StatusCode) {
     assert_eq!(response.status(), status);
     assert_eq!(session_cookie(response), None);
+}
+
+async fn message_to_log(neon: &PretendNeon) -> String {
+    let codes = SignInCodes::new(TRUSTED_WEBSITE.to_string(), neon.url.clone());
+    let result = codes.verify("fern@example.com", RIGHT_CODE).await;
+    result.err().expect("checking the code did not fail")
+}
+
+fn assert_no_email_or_code(message: &str) {
+    assert!(!message.contains("fern@example.com"), "{message}");
+    assert!(!message.contains(RIGHT_CODE), "{message}");
 }
