@@ -118,12 +118,12 @@ async fn distrusting_auth_provider_is_not_reported_as_bad_code(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn overloaded_auth_provider_is_not_reported_as_bad_code(pool: PgPool) {
-    let neon = PretendNeon::start_overloaded().await;
+async fn auth_provider_limit_is_reported_as_too_many_tries(pool: PgPool) {
+    let neon = PretendNeon::start_limiting().await;
 
     let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
 
-    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
+    assert_not_signed_in(&response, StatusCode::TOO_MANY_REQUESTS);
 }
 
 #[sqlx::test]

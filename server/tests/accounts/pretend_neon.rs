@@ -59,7 +59,7 @@ impl PretendNeon {
         Self::start_always_responding(StatusCode::FORBIDDEN, r#"{"code":"INVALID_ORIGIN"}"#).await
     }
 
-    pub async fn start_overloaded() -> Self {
+    pub async fn start_limiting() -> Self {
         Self::start_always_responding(StatusCode::TOO_MANY_REQUESTS, "").await
     }
 

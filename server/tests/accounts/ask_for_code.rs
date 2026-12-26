@@ -83,6 +83,15 @@ async fn unsent_code_is_reported(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn auth_provider_limit_is_reported_as_too_many_requests(pool: PgPool) {
+    let neon = PretendNeon::start_limiting().await;
+
+    let status = ask_for_code(&pool, &neon, "fern@example.com").await;
+
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[sqlx::test]
 async fn asking_for_code_hides_who_has_account(pool: PgPool) {
     let neon = PretendNeon::start().await;
     sign_in(&pool, "fern-id", "fern@example.com").await;
