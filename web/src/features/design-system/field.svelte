@@ -1,7 +1,12 @@
 <script lang="ts">
   import type { HTMLInputAttributes } from "svelte/elements";
 
-  type Props = HTMLInputAttributes & { label: string; hint?: string; error?: string };
+  type Props = Omit<HTMLInputAttributes, "type"> & {
+    type?: "text" | "email";
+    label: string;
+    hint?: string;
+    error?: string;
+  };
 
   let { label, hint, error, value = $bindable(""), ...inputAttributes }: Props = $props();
 

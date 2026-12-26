@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Button } from "../design-system";
+  import { homePath } from "../home";
 </script>
 
 <svelte:head>
@@ -8,4 +9,4 @@
 
 <h1>Page not found</h1>
 <p>There is nothing at this address.</p>
-<Button href="/">Go to the homepage</Button>
+<Button href={homePath}>Go to the homepage</Button>

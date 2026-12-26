@@ -1,9 +1,10 @@
 <script lang="ts">
   import { AccountStatus } from "../accounts";
+  import { homePath } from "../home";
 </script>
 
 <header>
-  <a href="/">Tjikko</a>
+  <a href={homePath}>Tjikko</a>
   <AccountStatus />
 </header>
 
