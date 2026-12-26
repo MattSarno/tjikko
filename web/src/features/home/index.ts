@@ -1,1 +1,1 @@
-export * as homePage from "./home-page.svelte";
+export { default as HomePage, path as homePath } from "./home-page.svelte";
