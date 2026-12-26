@@ -12,9 +12,10 @@ Then:
 
 1. Create the database, once: `createdb tjikko`
 2. Tell the server where it is: `export DATABASE_URL=postgres:///tjikko`
-3. Start the server, from `server/`: `cargo run`
-4. Start the web app, from `web/`: `pnpm install`, then `pnpm dev`
-5. Open http://localhost:5173. If the homepage shows a version number, the two are talking.
+3. Tell the server its own web address: `export APPLICATION_URL=http://localhost:5173`
+4. Start the server, from `server/`: `cargo run`
+5. Start the web app, from `web/`: `pnpm install`, then `pnpm dev`
+6. Open http://localhost:5173. If the homepage shows a version number, the two are talking.
 
 The server listens on port 8080. Set `PORT` to change it, and update the proxy in `web/vite.config.ts` to match.
 

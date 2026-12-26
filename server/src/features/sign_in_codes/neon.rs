@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use reqwest::Client;
+use reqwest::{Client, header::ORIGIN};
 use serde::Serialize;
 
 const SIGN_IN_CODE_TYPE: &str = "sign-in";
@@ -14,13 +14,15 @@ struct SendCode<'a> {
 
 #[derive(Clone)]
 pub struct SignInCodes {
+    application_url: String,
     neon_url: String,
     client: Client,
 }
 
 impl SignInCodes {
-    pub fn new(neon_url: String) -> Self {
+    pub fn new(application_url: String, neon_url: String) -> Self {
         Self {
+            application_url,
             neon_url,
             client: Client::new(),
         }
@@ -34,6 +36,7 @@ impl SignInCodes {
 
         self.client
             .post(format!("{}/email-otp/send-verification-otp", self.neon_url))
+            .header(ORIGIN, &self.application_url)
             .json(&body)
             .timeout(TIMEOUT_WAIT)
             .send()
