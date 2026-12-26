@@ -16,5 +16,10 @@
     background: var(--accent);
     color: var(--on-accent);
     font-weight: var(--bold);
+    cursor: pointer;
+  }
+
+  span:hover {
+    background: var(--accent-hover);
   }
 </style>
