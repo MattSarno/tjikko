@@ -2,7 +2,7 @@
   import { Alert, Button, Field } from "../design-system";
   import { sendCode } from "./sign-in-codes";
 
-  let { onsent }: { onsent: (email: string) => void } = $props();
+  let { onsent }: { onsent: (email: string, codeLength: number) => void } = $props();
 
   let email = $state("");
   let progress = $state<"ready" | "sending" | "failed">("ready");
@@ -14,7 +14,7 @@
     const code = await sendCode(email);
 
     if (code.status === "sent") {
-      onsent(email);
+      onsent(email, code.codeLength);
     } else {
       progress = "failed";
     }
@@ -28,7 +28,7 @@
     type="email"
     autocomplete="email"
     required
-    hint="We'll email you a 6-digit code. No password needed."
+    hint="We'll email you a sign-in code. No password needed."
     bind:value={email}
   />
   {#if progress === "failed"}

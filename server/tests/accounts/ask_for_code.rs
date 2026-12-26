@@ -1,5 +1,5 @@
 use axum::{
-    body::Body,
+    body::{Body, to_bytes},
     http::{
         Request, StatusCode,
         header::{CONTENT_TYPE, HOST, ORIGIN},
@@ -10,7 +10,7 @@ use tower::ServiceExt;
 
 use crate::{
     browser::sign_in,
-    pretend_neon::{PretendNeon, TRUSTED_WEBSITE},
+    pretend_neon::{PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE},
 };
 
 #[sqlx::test]
@@ -19,8 +19,20 @@ async fn asking_for_code_emails_it(pool: PgPool) {
 
     let status = ask_for_code(&pool, &neon, "fern@example.com").await;
 
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(status, StatusCode::OK);
     assert_eq!(neon.emailed(), ["fern@example.com"]);
+}
+
+#[sqlx::test]
+async fn asking_for_code_says_how_long_it_is(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone());
+    let response = app.oneshot(code_request("fern@example.com")).await.unwrap();
+
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let right_length = RIGHT_CODE.len();
+    assert_eq!(body, format!(r#"{{"codeLength":{right_length}}}"#));
 }
 
 #[sqlx::test]
@@ -47,7 +59,7 @@ async fn older_browser_can_ask_for_code(pool: PgPool) {
 
     let status = ask_from_older_browser(pool, &neon, "http://localhost:5173").await;
 
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(status, StatusCode::OK);
     assert_eq!(neon.emailed(), ["fern@example.com"]);
 }
 
@@ -131,7 +143,7 @@ async fn older_browser_behind_proxy_can_ask_for_code(pool: PgPool) {
     ];
     let status = ask_with_headers(pool, &neon, &headers).await;
 
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(status, StatusCode::OK);
     assert_eq!(neon.emailed(), ["fern@example.com"]);
 }
 
@@ -160,16 +172,19 @@ async fn impossible_email_is_refused_before_auth_provider(pool: PgPool) {
 }
 
 async fn ask_for_code(pool: &PgPool, neon: &PretendNeon, email: &str) -> StatusCode {
-    let request = Request::post("/api/sign-in-codes")
+    let app = server::app(pool.clone(), TRUSTED_WEBSITE.to_string(), neon.url.clone());
+
+    app.oneshot(code_request(email)).await.unwrap().status()
+}
+
+fn code_request(email: &str) -> Request<Body> {
+    Request::post("/api/sign-in-codes")
         .header(HOST, "localhost:5173")
         .header(ORIGIN, "http://localhost:5173")
         .header("Sec-Fetch-Site", "same-origin")
         .header(CONTENT_TYPE, "application/json")
         .body(Body::from(format!(r#"{{"email":"{email}"}}"#)))
-        .unwrap();
-    let app = server::app(pool.clone(), TRUSTED_WEBSITE.to_string(), neon.url.clone());
-
-    app.oneshot(request).await.unwrap().status()
+        .unwrap()
 }
 
 async fn ask_from_older_browser(pool: PgPool, neon: &PretendNeon, website: &str) -> StatusCode {

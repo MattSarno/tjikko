@@ -2,20 +2,23 @@
   import { Alert, Button, Field } from "../design-system";
   import { signIn } from "./sign-in";
 
-  type Props = { email: string; onsignedin: () => void; onchangeemail: () => void };
+  type Props = {
+    email: string;
+    codeLength: number;
+    onsignedin: () => void;
+    onchangeemail: () => void;
+  };
 
-  let { email, onsignedin, onchangeemail }: Props = $props();
-
-  const CODE_LENGTH = 6;
+  let { email, codeLength, onsignedin, onchangeemail }: Props = $props();
 
   let code = $state("");
   let progress = $state<"ready" | "checking" | "bad-code" | "unavailable">("ready");
 
   function enterCode(typed: string) {
-    const wasIncomplete = code.length < CODE_LENGTH;
-    code = typed.replace(/\D/g, "").slice(0, CODE_LENGTH);
+    const wasIncomplete = code.length < codeLength;
+    code = typed.replace(/\D/g, "").slice(0, codeLength);
 
-    if (wasIncomplete && code.length === CODE_LENGTH) checkCode();
+    if (wasIncomplete && code.length === codeLength) checkCode();
   }
 
   async function checkCode() {
@@ -38,14 +41,14 @@
 </script>
 
 <h1>Check your email</h1>
-<p>We sent a {CODE_LENGTH}-digit code to <strong>{email}</strong>.</p>
+<p>We sent a {codeLength}-digit code to <strong>{email}</strong>.</p>
 <form onsubmit={submit}>
   <Field
     label="Code"
     inputmode="numeric"
     autocomplete="one-time-code"
-    pattern={`[0-9]{${CODE_LENGTH}}`}
-    title={`Enter all ${CODE_LENGTH} digits`}
+    pattern={`[0-9]{${codeLength}}`}
+    title={`Enter all ${codeLength} digits`}
     required
     autofocus
     readonly={progress === "checking"}

@@ -3,6 +3,8 @@ use std::time::Duration;
 use reqwest::{Client, RequestBuilder, header::ORIGIN, redirect::Policy};
 use serde::{Deserialize, Serialize};
 
+pub const CODE_LENGTH: usize = 6;
+
 const SEND_CODE_PATH: &str = "/email-otp/send-verification-otp";
 const VERIFY_CODE_PATH: &str = "/sign-in/email-otp";
 const SIGN_IN_CODE_TYPE: &str = "sign-in";
@@ -119,6 +121,10 @@ impl SignInCodes {
             .json(body)
             .timeout(TIMEOUT_WAIT)
     }
+}
+
+pub fn is_possible_code(code: &str) -> bool {
+    code.len() == CODE_LENGTH && code.chars().all(|digit| digit.is_ascii_digit())
 }
 
 fn reason_safe_to_log(reason: &str) -> &str {

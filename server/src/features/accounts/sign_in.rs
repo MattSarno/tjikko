@@ -11,9 +11,7 @@ use super::{
     session_id::{SESSION_COOKIE, SessionId},
     start_session,
 };
-use crate::features::sign_in_codes::SignInCodes;
-
-const CODE_LENGTH: usize = 6;
+use crate::features::sign_in_codes::{SignInCodes, is_possible_code};
 
 #[derive(Deserialize)]
 pub struct SignInRequest {
@@ -47,10 +45,6 @@ pub async fn sign_in(
 
     let cookies = CookieJar::new().add(session_cookie(&session_id));
     Ok((StatusCode::NO_CONTENT, cookies))
-}
-
-fn is_possible_code(code: &str) -> bool {
-    code.len() == CODE_LENGTH && code.chars().all(|digit| digit.is_ascii_digit())
 }
 
 fn session_cookie(session_id: &SessionId) -> Cookie<'static> {

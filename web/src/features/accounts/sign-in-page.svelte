@@ -9,7 +9,7 @@
   import { refreshSession } from "./current-session.svelte";
   import EmailStep from "./email-step.svelte";
 
-  let sentTo = $state<string | null>(null);
+  let sentCode = $state<{ email: string; length: number } | null>(null);
 
   function finish() {
     refreshSession();
@@ -29,10 +29,15 @@
         <p>Sign in with your email. There's no password to remember.</p>
       </aside>
       <div class="step">
-        {#if sentTo === null}
-          <EmailStep onsent={(email) => (sentTo = email)} />
+        {#if sentCode === null}
+          <EmailStep onsent={(email, length) => (sentCode = { email, length })} />
         {:else}
-          <CodeStep email={sentTo} onsignedin={finish} onchangeemail={() => (sentTo = null)} />
+          <CodeStep
+            email={sentCode.email}
+            codeLength={sentCode.length}
+            onsignedin={finish}
+            onchangeemail={() => (sentCode = null)}
+          />
         {/if}
       </div>
     </div>
