@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import { Card } from "../design-system";
-  import { homePath } from "../home";
+  import { homePath } from "../routing";
   import CodeStep from "./code-step.svelte";
   import { refreshSession } from "./current-session.svelte";
   import EmailStep from "./email-step.svelte";

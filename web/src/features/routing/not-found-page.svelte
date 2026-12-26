@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Button } from "../design-system";
-  import { homePath } from "../home";
+  import { homePath } from "./paths.svelte";
 </script>
 
 <svelte:head>

@@ -1,7 +1,3 @@
-<script module lang="ts">
-  export const path = "/";
-</script>
-
 <script lang="ts">
   import { getVersion } from "./version";
 </script>

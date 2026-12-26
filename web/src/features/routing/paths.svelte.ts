@@ -1,5 +1,7 @@
 import { tick } from "svelte";
 
+export const homePath = "/";
+
 let path = $state(location.pathname);
 
 export function currentPath(): string {

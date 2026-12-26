@@ -1,6 +1,6 @@
 <script lang="ts">
   import { AccountStatus } from "../accounts";
-  import { homePath } from "../home";
+  import { homePath } from "../routing";
 </script>
 
 <header>
