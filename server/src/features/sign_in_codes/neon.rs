@@ -3,8 +3,7 @@ use std::time::Duration;
 use reqwest::{Client, RequestBuilder, StatusCode, header::ORIGIN, redirect::Policy};
 use serde::{Deserialize, Serialize};
 
-pub const CODE_LENGTH: usize = 6;
-
+const CODE_LENGTH: usize = 6;
 const SEND_CODE_PATH: &str = "/email-otp/send-verification-otp";
 const VERIFY_CODE_PATH: &str = "/sign-in/email-otp";
 const SIGN_IN_CODE_TYPE: &str = "sign-in";
@@ -12,13 +11,14 @@ const BAD_CODE_REASONS: [&str; 3] = ["INVALID_OTP", "OTP_EXPIRED", "TOO_MANY_ATT
 const TIMEOUT_WAIT: Duration = Duration::from_secs(10);
 
 pub enum CodeDelivery {
-    Sent,
+    Sent { code_length: usize },
     LimitReached,
 }
 
 pub enum CodeCheck {
     Right(VerifiedUser),
     Bad,
+    Malformed,
     LimitReached,
 }
 
@@ -64,10 +64,16 @@ impl SignInCodes {
             return Err(format!("Neon did not send the sign-in code: {status}."));
         }
 
-        Ok(CodeDelivery::Sent)
+        Ok(CodeDelivery::Sent {
+            code_length: CODE_LENGTH,
+        })
     }
 
     pub async fn verify(&self, email: &str, code: &str) -> Result<CodeCheck, String> {
+        if !is_possible_code(code) {
+            return Ok(CodeCheck::Malformed);
+        }
+
         let body = VerifyCode { email, otp: code };
 
         let response = self
@@ -142,7 +148,7 @@ struct Refusal {
     reason: String,
 }
 
-pub fn is_possible_code(code: &str) -> bool {
+fn is_possible_code(code: &str) -> bool {
     code.len() == CODE_LENGTH && code.chars().all(|digit| digit.is_ascii_digit())
 }
 

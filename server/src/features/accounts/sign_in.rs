@@ -9,7 +9,7 @@ use serde::Deserialize;
 use sqlx::PgPool;
 
 use super::{SignInLimits, possible_email::is_possible_email, start_session};
-use crate::features::sign_in_codes::{CodeCheck, SignInCodes, is_possible_code};
+use crate::features::sign_in_codes::{CodeCheck, SignInCodes};
 
 #[derive(Deserialize)]
 pub struct SignInRequest {
@@ -22,7 +22,7 @@ pub async fn sign_in(
     headers: HeaderMap,
     Json(request): Json<SignInRequest>,
 ) -> response::Result<(StatusCode, CookieJar)> {
-    if !is_possible_email(&request.email) || !is_possible_code(&request.code) {
+    if !is_possible_email(&request.email) {
         return Err(StatusCode::BAD_REQUEST.into());
     }
 
@@ -39,6 +39,7 @@ pub async fn sign_in(
     let user = match check {
         CodeCheck::Right(user) => user,
         CodeCheck::Bad => return Err(StatusCode::UNAUTHORIZED.into()),
+        CodeCheck::Malformed => return Err(StatusCode::BAD_REQUEST.into()),
         CodeCheck::LimitReached => return Err(StatusCode::TOO_MANY_REQUESTS.into()),
     };
 

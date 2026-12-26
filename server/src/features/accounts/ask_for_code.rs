@@ -7,7 +7,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::{SignInLimits, possible_email::is_possible_email};
-use crate::features::sign_in_codes::{CODE_LENGTH, CodeDelivery, SignInCodes};
+use crate::features::sign_in_codes::{CodeDelivery, SignInCodes};
 
 #[derive(Deserialize)]
 pub struct CodeRequest {
@@ -37,9 +37,7 @@ pub async fn ask_for_code(
     })?;
 
     match delivery {
-        CodeDelivery::Sent => Ok(Json(SentCode {
-            code_length: CODE_LENGTH,
-        })),
+        CodeDelivery::Sent { code_length } => Ok(Json(SentCode { code_length })),
         CodeDelivery::LimitReached => Err(StatusCode::TOO_MANY_REQUESTS.into()),
     }
 }
