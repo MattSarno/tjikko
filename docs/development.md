@@ -18,6 +18,8 @@ Then:
 6. Start the web app, from `web/`: `pnpm install`, then `pnpm dev`
 7. Open http://localhost:5173. If the homepage shows a version number, the two are talking.
 
+When Tjikko runs behind an edge provider, set `VISITOR_ADDRESS_HEADER` to the header it puts each visitor's address in, so each visitor gets their own sign-in limit. Without it, everyone signing in shares the limit.
+
 The server listens on port 8080. Set `PORT` to change it, and update the proxy in `web/vite.config.ts` to match.
 
 ## Testing

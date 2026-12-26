@@ -1,9 +1,14 @@
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::State,
+    http::{HeaderMap, StatusCode},
+    response,
+};
 use axum_extra::extract::CookieJar;
 use serde::Deserialize;
 use sqlx::PgPool;
 
-use super::{possible_email::is_possible_email, start_session};
+use super::{SignInLimits, possible_email::is_possible_email, start_session};
 use crate::features::sign_in_codes::{SignInCodes, is_possible_code};
 
 #[derive(Deserialize)]
@@ -13,12 +18,15 @@ pub struct SignInRequest {
 }
 
 pub async fn sign_in(
-    State((pool, codes)): State<(PgPool, SignInCodes)>,
+    State((pool, limits, codes)): State<(PgPool, SignInLimits, SignInCodes)>,
+    headers: HeaderMap,
     Json(request): Json<SignInRequest>,
-) -> Result<(StatusCode, CookieJar), StatusCode> {
+) -> response::Result<(StatusCode, CookieJar)> {
     if !is_possible_email(&request.email) || !is_possible_code(&request.code) {
-        return Err(StatusCode::BAD_REQUEST);
+        return Err(StatusCode::BAD_REQUEST.into());
     }
+
+    limits.count_code_try(&request.email, &headers).await?;
 
     let user = codes
         .verify(&request.email, &request.code)

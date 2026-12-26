@@ -1,7 +1,12 @@
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::State,
+    http::{HeaderMap, StatusCode},
+    response,
+};
 use serde::{Deserialize, Serialize};
 
-use super::possible_email::is_possible_email;
+use super::{SignInLimits, possible_email::is_possible_email};
 use crate::features::sign_in_codes::{CODE_LENGTH, SignInCodes};
 
 #[derive(Deserialize)]
@@ -16,12 +21,15 @@ pub struct SentCode {
 }
 
 pub async fn ask_for_code(
-    State(codes): State<SignInCodes>,
+    State((limits, codes)): State<(SignInLimits, SignInCodes)>,
+    headers: HeaderMap,
     Json(request): Json<CodeRequest>,
-) -> Result<Json<SentCode>, StatusCode> {
+) -> response::Result<Json<SentCode>> {
     if !is_possible_email(&request.email) {
-        return Err(StatusCode::BAD_REQUEST);
+        return Err(StatusCode::BAD_REQUEST.into());
     }
+
+    limits.count_code_request(&request.email, &headers).await?;
 
     codes.send(&request.email).await.map_err(|message| {
         eprintln!("{message}");

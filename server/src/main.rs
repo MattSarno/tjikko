@@ -24,6 +24,8 @@ async fn start_server() -> Result<(), String> {
         "Copy the Auth URL from the Neon console, under Settings > Better Auth > Project Info",
     )?;
 
+    let visitor_address_header = env::var("VISITOR_ADDRESS_HEADER").ok();
+
     let pool = connect_to_database(&database_url).await?;
 
     let port = env::var("PORT").unwrap_or_else(|_| "8080".to_string());
@@ -32,7 +34,12 @@ async fn start_server() -> Result<(), String> {
         .unwrap();
     axum::serve(
         listener,
-        server::app(pool, application_url, auth_provider_url, None),
+        server::app(
+            pool,
+            application_url,
+            auth_provider_url,
+            visitor_address_header,
+        ),
     )
     .await
     .unwrap();

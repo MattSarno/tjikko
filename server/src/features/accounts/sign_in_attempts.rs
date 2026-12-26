@@ -1,0 +1,98 @@
+use sqlx::{PgPool, PgTransaction};
+
+use super::sign_in_limits::{Action, CountedBy, LONGEST_LIMIT, Limit};
+
+pub async fn save_unless_limited(
+    pool: &PgPool,
+    action: &Action,
+    email: &str,
+    visitor: &str,
+) -> Result<Option<f64>, sqlx::Error> {
+    let mut transaction = pool.begin().await?;
+    make_others_wait_their_turn(&mut transaction).await?;
+
+    let mut longest_wait = None;
+    for limit in action.limits {
+        let wait = wait_for(&mut transaction, action, limit, email, visitor).await?;
+        if wait > longest_wait {
+            longest_wait = wait;
+        }
+    }
+
+    if longest_wait.is_none() {
+        delete_old_attempts(&mut transaction).await?;
+        save_attempt(&mut transaction, action, email, visitor).await?;
+        transaction.commit().await?;
+    }
+
+    Ok(longest_wait)
+}
+
+async fn make_others_wait_their_turn(
+    transaction: &mut PgTransaction<'_>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("LOCK TABLE sign_in_attempts IN SHARE ROW EXCLUSIVE MODE")
+        .execute(&mut **transaction)
+        .await?;
+
+    Ok(())
+}
+
+async fn wait_for(
+    transaction: &mut PgTransaction<'_>,
+    action: &Action,
+    limit: &Limit,
+    email: &str,
+    visitor: &str,
+) -> Result<Option<f64>, sqlx::Error> {
+    let (only_email, only_visitor) = match limit.counted_by {
+        CountedBy::Email => (Some(email), None),
+        CountedBy::Visitor => (None, Some(visitor)),
+        CountedBy::Everyone => (None, None),
+    };
+
+    let age_of_oldest_counted: Option<f64> = sqlx::query_scalar(
+        "SELECT extract(epoch FROM now() - made_at)::float8
+         FROM sign_in_attempts
+         WHERE action = $1
+           AND ($2::text IS NULL OR email = $2)
+           AND ($3::text IS NULL OR visitor = $3)
+         ORDER BY made_at DESC
+         OFFSET $4
+         LIMIT 1",
+    )
+    .bind(action.name)
+    .bind(only_email)
+    .bind(only_visitor)
+    .bind(limit.attempts - 1)
+    .fetch_optional(&mut **transaction)
+    .await?;
+
+    let wait = age_of_oldest_counted.map(|seconds| limit.seconds - seconds);
+    Ok(wait.filter(|seconds| *seconds > 0.0))
+}
+
+async fn delete_old_attempts(transaction: &mut PgTransaction<'_>) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM sign_in_attempts WHERE made_at < now() - make_interval(secs => $1)")
+        .bind(LONGEST_LIMIT)
+        .execute(&mut **transaction)
+        .await?;
+
+    Ok(())
+}
+
+async fn save_attempt(
+    transaction: &mut PgTransaction<'_>,
+    action: &Action,
+    email: &str,
+    visitor: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT INTO sign_in_attempts (action, email, visitor) VALUES ($1, $2, $3)")
+        .bind(action.name)
+        .bind(email)
+        .bind(visitor)
+        .execute(&mut **transaction)
+        .await?;
+
+    Ok(())
+}
