@@ -3,26 +3,14 @@ use std::time::Duration;
 use reqwest::{Client, RequestBuilder, StatusCode, header::ORIGIN, redirect::Policy};
 use serde::{Deserialize, Serialize};
 
+use super::outcomes::{CodeCheck, CodeDelivery, VerifiedUser};
+
 const CODE_LENGTH: usize = 6;
 const SEND_CODE_PATH: &str = "/email-otp/send-verification-otp";
 const VERIFY_CODE_PATH: &str = "/sign-in/email-otp";
 const SIGN_IN_CODE_TYPE: &str = "sign-in";
 const BAD_CODE_REASONS: [&str; 3] = ["INVALID_OTP", "OTP_EXPIRED", "TOO_MANY_ATTEMPTS"];
 const TIMEOUT_WAIT: Duration = Duration::from_secs(10);
-
-pub enum CodeDelivery {
-    Sent { code_length: usize },
-    LimitReached,
-    Unavailable,
-}
-
-pub enum CodeCheck {
-    Right(VerifiedUser),
-    Bad,
-    Malformed,
-    LimitReached,
-    Unavailable,
-}
 
 #[derive(Clone)]
 pub struct SignInCodes {
@@ -124,7 +112,10 @@ impl SignInCodes {
             format!("Neon accepted a sign-in code: {status}, but did not say whose it was.")
         })?;
 
-        Ok(CodeCheck::Right(verified.user))
+        Ok(CodeCheck::Right(VerifiedUser {
+            auth_provider_id: verified.user.id,
+            email: verified.user.email,
+        }))
     }
 
     fn post(&self, path: &str, body: &impl Serialize) -> RequestBuilder {
@@ -134,13 +125,6 @@ impl SignInCodes {
             .json(body)
             .timeout(TIMEOUT_WAIT)
     }
-}
-
-#[derive(Deserialize)]
-pub struct VerifiedUser {
-    #[serde(rename = "id")]
-    pub auth_provider_id: String,
-    pub email: String,
 }
 
 #[derive(Serialize)]
@@ -157,7 +141,13 @@ struct VerifyCode<'a> {
 
 #[derive(Deserialize)]
 struct VerifiedCode {
-    user: VerifiedUser,
+    user: NeonUser,
+}
+
+#[derive(Deserialize)]
+struct NeonUser {
+    id: String,
+    email: String,
 }
 
 #[derive(Deserialize)]
