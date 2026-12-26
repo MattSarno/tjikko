@@ -30,23 +30,6 @@ const DAY: f64 = 24.0 * HOUR;
 const HOUR: f64 = 60.0 * MINUTE;
 const MINUTE: f64 = 60.0;
 
-#[derive(Clone)]
-pub struct SignInLimits {
-    pool: PgPool,
-    visitor_address_header: Option<String>,
-}
-
-pub struct Action {
-    pub name: &'static str,
-    pub limits: &'static [Limit],
-}
-
-pub struct Limit {
-    pub counted_by: CountedBy,
-    pub attempts: i64,
-    pub seconds: f64,
-}
-
 pub enum CountedBy {
     Email,
     Visitor,
@@ -56,6 +39,24 @@ pub enum CountedBy {
 pub enum Refusal {
     TooMany { wait_seconds: f64 },
     CouldNotCount,
+}
+
+impl IntoResponse for Refusal {
+    fn into_response(self) -> Response {
+        match self {
+            Self::TooMany { wait_seconds } => {
+                let wait = (wait_seconds.ceil() as u64).to_string();
+                (StatusCode::TOO_MANY_REQUESTS, [(RETRY_AFTER, wait)]).into_response()
+            }
+            Self::CouldNotCount => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct SignInLimits {
+    pool: PgPool,
+    visitor_address_header: Option<String>,
 }
 
 impl SignInLimits {
@@ -101,16 +102,15 @@ impl SignInLimits {
     }
 }
 
-impl IntoResponse for Refusal {
-    fn into_response(self) -> Response {
-        match self {
-            Self::TooMany { wait_seconds } => {
-                let wait = (wait_seconds.ceil() as u64).to_string();
-                (StatusCode::TOO_MANY_REQUESTS, [(RETRY_AFTER, wait)]).into_response()
-            }
-            Self::CouldNotCount => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-        }
-    }
+pub struct Action {
+    pub name: &'static str,
+    pub limits: &'static [Limit],
+}
+
+pub struct Limit {
+    pub counted_by: CountedBy,
+    pub attempts: i64,
+    pub seconds: f64,
 }
 
 impl Limit {
