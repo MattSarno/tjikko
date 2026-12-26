@@ -1,5 +1,6 @@
 use std::{env, process::exit};
 
+use server::LISTENING_ON;
 use sqlx::{Connection, PgConnection, PgPool};
 
 #[tokio::main]
@@ -32,6 +33,8 @@ async fn start_server() -> Result<(), String> {
     let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}"))
         .await
         .unwrap();
+    println!("{LISTENING_ON}http://{}", listener.local_addr().unwrap());
+
     axum::serve(
         listener,
         server::app(

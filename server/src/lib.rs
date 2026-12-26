@@ -12,6 +12,8 @@ use features::{
     sign_in_codes::SignInCodes,
 };
 
+pub const LISTENING_ON: &str = "Listening on ";
+
 #[expect(
     clippy::disallowed_methods,
     reason = "this is where features register their routes"
