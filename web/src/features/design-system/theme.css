@@ -1,0 +1,43 @@
+:root {
+  color-scheme: light dark;
+
+  --background: light-dark(#f2f6f3, #0e1511);
+  --surface: light-dark(#ffffff, #16201a);
+  --text: light-dark(#16231c, #e2ebe5);
+  --muted-text: light-dark(#56675d, #9aaba1);
+  --line: light-dark(#d3ddd6, #2a3a31);
+  --accent: light-dark(#2c6a4d, #7dc39e);
+  --accent-hover: light-dark(#2f7052, #85cfa8);
+  --on-accent: light-dark(#ffffff, #0c1a12);
+  --notice-background: light-dark(#e2efe7, #1f3328);
+  --error: light-dark(#9a3a1c, #f2a789);
+  --error-background: light-dark(#fbece5, #3a1f15);
+
+  --font: system-ui, sans-serif;
+  --small-font-size: 0.875rem;
+  --large-font-size: 1.25rem;
+  --bold: 600;
+
+  --small-space: 0.5rem;
+  --medium-space: 1rem;
+  --large-space: 1.5rem;
+
+  --border-width: 1px;
+  --control-radius: 0.625rem;
+  --card-radius: 1rem;
+
+  --disabled-opacity: 0.5;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: var(--font);
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

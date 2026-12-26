@@ -36,7 +36,9 @@ Every feature tests its business rules: the things that would be wrong for the g
 - **Outside services**, such as Neon, each get their own feature, named after what it does for us. Only that feature knows which service is behind it, so swapping the service changes nothing else.
 - **Routes** belong to their feature. Each feature has a `register_routes` that only `server/src/lib.rs` calls. Clippy refuses it anywhere else, and a test in `server/tests/architecture.rs` fails until a new feature is on Clippy's list.
 - **Server tests** mirror the features, such as `server/tests/accounts/` for `server/src/features/accounts/`.
-- **Web features** each get one folder in `web/src/features/`. The design system is a feature too.
+- **Web features** each get one folder in `web/src/features/`. The design system is a feature too. Each has an `index.ts` that only lists what the feature offers the rest of the app, and the linter refuses imports that reach past it.
+- **Web file names** are kebab-case, such as `account-status.svelte`. The component keeps its capitalized name in code, because Svelte needs it.
+- **Web functions never throw.** They return every outcome, each with its own `status`, such as `signed-in`, `signed-out` or `unavailable`. When a browser call can throw, such as `fetch`, catch it in the function that makes the call.
 - **The top of `src/`** only holds what starts the app and puts the features together.
 - **No catch-all folders**, such as `components`, `lib`, `shared` or `utils`. Shared code belongs to the feature it is about, and other features use it from there.
 - **Dependencies** are pinned to exact versions: `=x.y.z` in Cargo, and no `^` or `~` in pnpm. `web/pnpm-workspace.yaml` also refuses npm packages published in the last week, because hijacked releases are usually caught within days.

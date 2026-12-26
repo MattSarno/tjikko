@@ -1,0 +1,27 @@
+<script lang="ts">
+  import { AccountStatus } from "../accounts";
+</script>
+
+<header>
+  <a href="/">Tjikko</a>
+  <AccountStatus />
+</header>
+
+<style>
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--medium-space);
+    padding: var(--small-space) var(--large-space);
+    border-bottom: var(--border-width) solid var(--line);
+    background: var(--surface);
+  }
+
+  a {
+    color: var(--text);
+    font-size: var(--large-font-size);
+    font-weight: var(--bold);
+    text-decoration: none;
+  }
+</style>
