@@ -11,7 +11,9 @@ use tower::ServiceExt;
 
 use crate::{
     browser::{email_shown, sign_in},
-    pretend_neon::{CODE_WITH_TOO_MANY_TRIES, EXPIRED_CODE, PretendNeon, RIGHT_CODE},
+    pretend_neon::{
+        CODE_WITH_TOO_MANY_TRIES, EXPIRED_CODE, PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE,
+    },
 };
 
 #[sqlx::test]
@@ -163,7 +165,7 @@ fn sign_in_request(code: &str, sent_from: &str) -> Request<Body> {
 }
 
 async fn send(pool: &PgPool, neon: &PretendNeon, request: Request<Body>) -> Response {
-    let app = server::app(pool.clone(), neon.url.clone());
+    let app = server::app(pool.clone(), TRUSTED_WEBSITE.to_string(), neon.url.clone());
     app.oneshot(request).await.unwrap()
 }
 

@@ -16,7 +16,7 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}"))
         .await
         .unwrap();
-    axum::serve(listener, server::app(pool, String::new()))
+    axum::serve(listener, server::app(pool, String::new(), String::new()))
         .await
         .unwrap();
 }

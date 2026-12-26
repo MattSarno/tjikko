@@ -13,6 +13,7 @@ use axum::{
 };
 use tokio::net::TcpListener;
 
+pub const TRUSTED_WEBSITE: &str = "http://localhost:5173";
 pub const RIGHT_CODE: &str = "123456";
 pub const EXPIRED_CODE: &str = "222222";
 pub const CODE_WITH_TOO_MANY_TRIES: &str = "333333";
@@ -37,7 +38,7 @@ impl PretendNeon {
                 post(send_code),
             )
             .route("/neondb/auth/sign-in/email-otp", post(check_code))
-            .layer(from_fn(require_origin))
+            .layer(from_fn(require_trusted_origin))
             .with_state(history.clone());
 
         Self {
@@ -84,11 +85,11 @@ async fn serve(router: Router) -> String {
     format!("http://{address}/neondb/auth")
 }
 
-async fn require_origin(request: Request, next: Next) -> Response {
-    if request.headers().contains_key(ORIGIN) {
-        next.run(request).await
-    } else {
-        refuse(StatusCode::FORBIDDEN, "MISSING_OR_NULL_ORIGIN")
+async fn require_trusted_origin(request: Request, next: Next) -> Response {
+    match request.headers().get(ORIGIN) {
+        Some(origin) if origin == TRUSTED_WEBSITE => next.run(request).await,
+        Some(_) => refuse(StatusCode::FORBIDDEN, "INVALID_ORIGIN"),
+        None => refuse(StatusCode::FORBIDDEN, "MISSING_OR_NULL_ORIGIN"),
     }
 }
 

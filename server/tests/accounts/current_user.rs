@@ -5,15 +5,22 @@ use axum::{
 use sqlx::PgPool;
 use tower::ServiceExt;
 
-use crate::browser::{email_shown, sign_in};
+use crate::{
+    browser::{email_shown, sign_in},
+    pretend_neon::TRUSTED_WEBSITE,
+};
 
 #[sqlx::test]
 async fn visitor_without_session_is_unauthorized(pool: PgPool) {
     let request = Request::get("/api/session").body(Body::empty()).unwrap();
-    let response = server::app(pool, "http://localhost:1/unused".to_string())
-        .oneshot(request)
-        .await
-        .unwrap();
+    let response = server::app(
+        pool,
+        TRUSTED_WEBSITE.to_string(),
+        "http://localhost:1/unused".to_string(),
+    )
+    .oneshot(request)
+    .await
+    .unwrap();
 
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }

@@ -8,7 +8,10 @@ use axum::{
 use sqlx::PgPool;
 use tower::ServiceExt;
 
-use crate::{browser::sign_in, pretend_neon::PretendNeon};
+use crate::{
+    browser::sign_in,
+    pretend_neon::{PretendNeon, TRUSTED_WEBSITE},
+};
 
 #[sqlx::test]
 async fn asking_for_code_emails_it(pool: PgPool) {
@@ -31,7 +34,7 @@ async fn other_website_cannot_ask_for_code(pool: PgPool) {
         .header(CONTENT_TYPE, "application/json")
         .body(Body::from(r#"{"email":"fern@example.com"}"#))
         .unwrap();
-    let app = server::app(pool, neon.url.clone());
+    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone());
     let response = app.oneshot(request).await.unwrap();
 
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
@@ -87,7 +90,7 @@ async fn ask_for_code(pool: &PgPool, neon: &PretendNeon, email: &str) -> StatusC
         .header(CONTENT_TYPE, "application/json")
         .body(Body::from(format!(r#"{{"email":"{email}"}}"#)))
         .unwrap();
-    let app = server::app(pool.clone(), neon.url.clone());
+    let app = server::app(pool.clone(), TRUSTED_WEBSITE.to_string(), neon.url.clone());
 
     app.oneshot(request).await.unwrap().status()
 }
@@ -99,7 +102,7 @@ async fn ask_from_older_browser(pool: PgPool, neon: &PretendNeon, website: &str)
         .header(CONTENT_TYPE, "application/json")
         .body(Body::from(r#"{"email":"fern@example.com"}"#))
         .unwrap();
-    let app = server::app(pool, neon.url.clone());
+    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone());
 
     app.oneshot(request).await.unwrap().status()
 }
