@@ -13,6 +13,7 @@ const TIMEOUT_WAIT: Duration = Duration::from_secs(10);
 pub enum CodeDelivery {
     Sent { code_length: usize },
     LimitReached,
+    Unavailable,
 }
 
 pub enum CodeCheck {
@@ -20,6 +21,7 @@ pub enum CodeCheck {
     Bad,
     Malformed,
     LimitReached,
+    Unavailable,
 }
 
 #[derive(Clone)]
@@ -43,7 +45,23 @@ impl SignInCodes {
         }
     }
 
-    pub async fn send(&self, email: &str) -> Result<CodeDelivery, String> {
+    pub async fn send(&self, email: &str) -> CodeDelivery {
+        self.try_to_send(email).await.unwrap_or_else(|problem| {
+            eprintln!("{problem}");
+            CodeDelivery::Unavailable
+        })
+    }
+
+    pub async fn verify(&self, email: &str, code: &str) -> CodeCheck {
+        self.try_to_verify(email, code)
+            .await
+            .unwrap_or_else(|problem| {
+                eprintln!("{problem}");
+                CodeCheck::Unavailable
+            })
+    }
+
+    async fn try_to_send(&self, email: &str) -> Result<CodeDelivery, String> {
         let body = SendCode {
             email,
             r#type: SIGN_IN_CODE_TYPE,
@@ -69,7 +87,7 @@ impl SignInCodes {
         })
     }
 
-    pub async fn verify(&self, email: &str, code: &str) -> Result<CodeCheck, String> {
+    async fn try_to_verify(&self, email: &str, code: &str) -> Result<CodeCheck, String> {
         if !is_possible_code(code) {
             return Ok(CodeCheck::Malformed);
         }

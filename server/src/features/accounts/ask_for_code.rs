@@ -31,13 +31,9 @@ pub async fn ask_for_code(
 
     limits.count_code_request(&request.email, &headers).await?;
 
-    let delivery = codes.send(&request.email).await.map_err(|message| {
-        eprintln!("{message}");
-        StatusCode::BAD_GATEWAY
-    })?;
-
-    match delivery {
+    match codes.send(&request.email).await {
         CodeDelivery::Sent { code_length } => Ok(Json(SentCode { code_length })),
         CodeDelivery::LimitReached => Err(StatusCode::TOO_MANY_REQUESTS.into()),
+        CodeDelivery::Unavailable => Err(StatusCode::BAD_GATEWAY.into()),
     }
 }

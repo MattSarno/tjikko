@@ -28,19 +28,12 @@ pub async fn sign_in(
 
     limits.count_code_try(&request.email, &headers).await?;
 
-    let check = codes
-        .verify(&request.email, &request.code)
-        .await
-        .map_err(|message| {
-            eprintln!("{message}");
-            StatusCode::BAD_GATEWAY
-        })?;
-
-    let user = match check {
+    let user = match codes.verify(&request.email, &request.code).await {
         CodeCheck::Right(user) => user,
         CodeCheck::Bad => return Err(StatusCode::UNAUTHORIZED.into()),
         CodeCheck::Malformed => return Err(StatusCode::BAD_REQUEST.into()),
         CodeCheck::LimitReached => return Err(StatusCode::TOO_MANY_REQUESTS.into()),
+        CodeCheck::Unavailable => return Err(StatusCode::BAD_GATEWAY.into()),
     };
 
     let session_id = start_session(&pool, &user.auth_provider_id, &user.email)
