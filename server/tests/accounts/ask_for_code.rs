@@ -27,7 +27,7 @@ async fn asking_for_code_emails_it(pool: PgPool) {
 async fn asking_for_code_says_how_long_it_is(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
-    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone());
+    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone(), None);
     let response = app.oneshot(code_request("fern@example.com")).await.unwrap();
 
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
@@ -46,7 +46,7 @@ async fn other_website_cannot_ask_for_code(pool: PgPool) {
         .header(CONTENT_TYPE, "application/json")
         .body(Body::from(r#"{"email":"fern@example.com"}"#))
         .unwrap();
-    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone());
+    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone(), None);
     let response = app.oneshot(request).await.unwrap();
 
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
@@ -172,7 +172,12 @@ async fn impossible_email_is_refused_before_auth_provider(pool: PgPool) {
 }
 
 async fn ask_for_code(pool: &PgPool, neon: &PretendNeon, email: &str) -> StatusCode {
-    let app = server::app(pool.clone(), TRUSTED_WEBSITE.to_string(), neon.url.clone());
+    let app = server::app(
+        pool.clone(),
+        TRUSTED_WEBSITE.to_string(),
+        neon.url.clone(),
+        None,
+    );
 
     app.oneshot(code_request(email)).await.unwrap().status()
 }
@@ -194,7 +199,7 @@ async fn ask_from_older_browser(pool: PgPool, neon: &PretendNeon, website: &str)
         .header(CONTENT_TYPE, "application/json")
         .body(Body::from(r#"{"email":"fern@example.com"}"#))
         .unwrap();
-    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone());
+    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone(), None);
 
     app.oneshot(request).await.unwrap().status()
 }
@@ -210,7 +215,7 @@ async fn ask_with_headers(
     }
 
     let body = Body::from(r#"{"email":"fern@example.com"}"#);
-    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone());
+    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone(), None);
 
     app.oneshot(request.body(body).unwrap())
         .await

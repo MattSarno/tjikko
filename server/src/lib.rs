@@ -16,7 +16,12 @@ use features::{
     clippy::disallowed_methods,
     reason = "this is where features register their routes"
 )]
-pub fn app(pool: PgPool, application_url: String, neon_url: String) -> Router {
+pub fn app(
+    pool: PgPool,
+    application_url: String,
+    neon_url: String,
+    _visitor_address_header: Option<String>,
+) -> Router {
     let router = Router::new()
         .route("/health", get(health))
         .route("/api/version", get(version));

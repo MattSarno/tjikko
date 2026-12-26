@@ -12,6 +12,7 @@ async fn health_returns_ok() {
         pool,
         "http://localhost:5173".to_string(),
         "http://localhost:1/unused".to_string(),
+        None,
     )
     .oneshot(Request::get("/health").body(Body::empty()).unwrap())
     .await

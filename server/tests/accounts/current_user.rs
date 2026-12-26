@@ -17,6 +17,7 @@ async fn visitor_without_session_is_unauthorized(pool: PgPool) {
         pool,
         TRUSTED_WEBSITE.to_string(),
         "http://localhost:1/unused".to_string(),
+        None,
     )
     .oneshot(request)
     .await

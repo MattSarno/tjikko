@@ -95,6 +95,7 @@ async fn sign_out(pool: &PgPool, session_id: &str, sent_from: &str) -> Response 
         pool.clone(),
         TRUSTED_WEBSITE.to_string(),
         "http://localhost:1/unused".to_string(),
+        None,
     );
 
     app.oneshot(request).await.unwrap()

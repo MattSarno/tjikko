@@ -32,7 +32,7 @@ async fn start_server() -> Result<(), String> {
         .unwrap();
     axum::serve(
         listener,
-        server::app(pool, application_url, auth_provider_url),
+        server::app(pool, application_url, auth_provider_url, None),
     )
     .await
     .unwrap();

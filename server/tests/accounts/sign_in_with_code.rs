@@ -225,7 +225,12 @@ fn sign_in_request(code: &str, sent_from: &str) -> Request<Body> {
 }
 
 async fn send(pool: &PgPool, neon: &PretendNeon, request: Request<Body>) -> Response {
-    let app = server::app(pool.clone(), TRUSTED_WEBSITE.to_string(), neon.url.clone());
+    let app = server::app(
+        pool.clone(),
+        TRUSTED_WEBSITE.to_string(),
+        neon.url.clone(),
+        None,
+    );
     app.oneshot(request).await.unwrap()
 }
 
