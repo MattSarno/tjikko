@@ -2,7 +2,7 @@ pub mod features;
 
 use axum::{
     Router,
-    middleware::{from_fn, map_response},
+    middleware::{from_fn_with_state, map_response},
     routing::get,
 };
 use sqlx::PgPool;
@@ -21,9 +21,9 @@ pub fn app(pool: PgPool, application_url: String, neon_url: String) -> Router {
         .route("/health", get(health))
         .route("/api/version", get(version));
 
-    let codes = SignInCodes::new(application_url, neon_url);
+    let codes = SignInCodes::new(application_url.clone(), neon_url);
     accounts::register_routes(router, pool.clone(), codes)
-        .layer(from_fn(refuse_other_websites))
+        .layer(from_fn_with_state(application_url, refuse_other_websites))
         .layer(map_response(never_store))
         .with_state(pool)
 }
