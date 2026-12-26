@@ -3,10 +3,18 @@
 </script>
 
 <script lang="ts">
-  import { Alert, Card } from "../design-system";
+  import { Card } from "../design-system";
+  import { homePath } from "../home";
+  import CodeStep from "./code-step.svelte";
+  import { refreshSession } from "./current-session.svelte";
   import EmailStep from "./email-step.svelte";
 
   let sentTo = $state<string | null>(null);
+
+  function finish() {
+    refreshSession();
+    location.replace(homePath);
+  }
 </script>
 
 <svelte:head>
@@ -24,7 +32,7 @@
         {#if sentTo === null}
           <EmailStep onsent={(email) => (sentTo = email)} />
         {:else}
-          <Alert variant="notice">We sent a 6-digit code to {sentTo}.</Alert>
+          <CodeStep email={sentTo} onsignedin={finish} onchangeemail={() => (sentTo = null)} />
         {/if}
       </div>
     </div>
