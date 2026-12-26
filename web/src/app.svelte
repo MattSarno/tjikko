@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { homePage } from "./features/home";
   import { Layout } from "./features/layout";
+  import { currentPath } from "./features/routing";
+  import { findPage } from "./routes";
 
-  const HomePage = homePage.default;
+  const Page = $derived(findPage(currentPath()));
 </script>
 
 <Layout>
-  <HomePage />
+  <Page />
 </Layout>

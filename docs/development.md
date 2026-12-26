@@ -37,6 +37,7 @@ Every feature tests its business rules: the things that would be wrong for the g
 - **Routes** belong to their feature. Each feature has a `register_routes` that only `server/src/lib.rs` calls. Clippy refuses it anywhere else, and a test in `server/tests/architecture.rs` fails until a new feature is on Clippy's list.
 - **Server tests** mirror the features, such as `server/tests/accounts/` for `server/src/features/accounts/`.
 - **Web features** each get one folder in `web/src/features/`. The design system is a feature too. Each has an `index.ts` that only lists what the feature offers the rest of the app, and the linter refuses imports that reach past it.
+- **Web pages** each declare their own `path`, and `web/src/routes.ts` lists every page. Link to them with a normal `<a href>`.
 - **Web file names** are kebab-case, such as `account-status.svelte`. The component keeps its capitalized name in code, because Svelte needs it.
 - **Web functions never throw.** They return every outcome, each with its own `status`, such as `signed-in`, `signed-out` or `unavailable`. When a browser call can throw, such as `fetch`, catch it in the function that makes the call.
 - **The top of `src/`** only holds what starts the app and puts the features together.
