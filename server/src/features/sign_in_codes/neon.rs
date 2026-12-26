@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use reqwest::{Client, RequestBuilder, header::ORIGIN};
+use reqwest::{Client, RequestBuilder, header::ORIGIN, redirect::Policy};
 use serde::{Deserialize, Serialize};
 
 const SEND_CODE_PATH: &str = "/email-otp/send-verification-otp";
@@ -48,10 +48,15 @@ pub struct SignInCodes {
 
 impl SignInCodes {
     pub fn new(application_url: String, neon_url: String) -> Self {
+        let client = Client::builder()
+            .redirect(Policy::none())
+            .build()
+            .expect("could not set up the client that talks to Neon");
+
         Self {
             application_url,
             neon_url,
-            client: Client::new(),
+            client,
         }
     }
 
@@ -61,12 +66,16 @@ impl SignInCodes {
             r#type: SIGN_IN_CODE_TYPE,
         };
 
-        self.post(SEND_CODE_PATH, &body)
+        let response = self
+            .post(SEND_CODE_PATH, &body)
             .send()
             .await
-            .map_err(|error| format!("Could not reach Neon to send a sign-in code.\n{error:?}"))?
-            .error_for_status()
-            .map_err(|error| format!("Neon did not send the sign-in code.\n{error:?}"))?;
+            .map_err(|error| format!("Could not reach Neon to send a sign-in code.\n{error:?}"))?;
+
+        let status = response.status();
+        if !status.is_success() {
+            return Err(format!("Neon did not send the sign-in code: {status}."));
+        }
 
         Ok(())
     }
