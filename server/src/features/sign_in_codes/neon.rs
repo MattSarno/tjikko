@@ -11,36 +11,6 @@ const SIGN_IN_CODE_TYPE: &str = "sign-in";
 const BAD_CODE_REASONS: [&str; 3] = ["INVALID_OTP", "OTP_EXPIRED", "TOO_MANY_ATTEMPTS"];
 const TIMEOUT_WAIT: Duration = Duration::from_secs(10);
 
-#[derive(Serialize)]
-struct SendCode<'a> {
-    email: &'a str,
-    r#type: &'a str,
-}
-
-#[derive(Serialize)]
-struct VerifyCode<'a> {
-    email: &'a str,
-    otp: &'a str,
-}
-
-#[derive(Deserialize)]
-struct VerifiedCode {
-    user: VerifiedUser,
-}
-
-#[derive(Deserialize)]
-struct Refusal {
-    #[serde(rename = "code")]
-    reason: String,
-}
-
-#[derive(Deserialize)]
-pub struct VerifiedUser {
-    #[serde(rename = "id")]
-    pub auth_provider_id: String,
-    pub email: String,
-}
-
 #[derive(Clone)]
 pub struct SignInCodes {
     application_url: String,
@@ -123,8 +93,38 @@ impl SignInCodes {
     }
 }
 
+#[derive(Deserialize)]
+pub struct VerifiedUser {
+    #[serde(rename = "id")]
+    pub auth_provider_id: String,
+    pub email: String,
+}
+
 pub fn is_possible_code(code: &str) -> bool {
     code.len() == CODE_LENGTH && code.chars().all(|digit| digit.is_ascii_digit())
+}
+
+#[derive(Serialize)]
+struct SendCode<'a> {
+    email: &'a str,
+    r#type: &'a str,
+}
+
+#[derive(Serialize)]
+struct VerifyCode<'a> {
+    email: &'a str,
+    otp: &'a str,
+}
+
+#[derive(Deserialize)]
+struct VerifiedCode {
+    user: VerifiedUser,
+}
+
+#[derive(Deserialize)]
+struct Refusal {
+    #[serde(rename = "code")]
+    reason: String,
 }
 
 fn reason_safe_to_log(reason: &str) -> &str {
