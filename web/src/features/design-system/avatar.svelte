@@ -16,10 +16,13 @@
     background: var(--accent);
     color: var(--on-accent);
     font-weight: var(--bold);
+  }
+
+  :global(button) > span {
     cursor: pointer;
   }
 
-  span:hover {
+  :global(button:hover) > span {
     background: var(--accent-hover);
   }
 </style>

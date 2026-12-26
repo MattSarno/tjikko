@@ -6,6 +6,7 @@
   --text: light-dark(#16231c, #e2ebe5);
   --muted-text: light-dark(#56675d, #9aaba1);
   --line: light-dark(#d3ddd6, #2a3a31);
+  --hover-background: light-dark(#e9f0eb, #223028);
   --accent: light-dark(#2c6a4d, #7dc39e);
   --accent-hover: light-dark(#1f5039, #a3dabd);
   --on-accent: light-dark(#ffffff, #0c1a12);
@@ -26,6 +27,7 @@
 
   --header-height: 3.75rem;
   --avatar-size: 2.25rem;
+  --icon-size: 1rem;
   --border-width: 1px;
   --control-radius: 0.625rem;
   --card-radius: 1rem;

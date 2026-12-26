@@ -39,6 +39,7 @@ Every feature tests its business rules: the things that would be wrong for the g
 - **Web features** each get one folder in `web/src/features/`. The design system is a feature too. Each has an `index.ts` that names everything the feature offers the rest of the app, never `export *`, and the linter refuses imports that reach past it.
 - **Web pages** each declare their own `path`, and `web/src/routes.ts` lists every page. The homepage's path is in `routing` instead, so any feature can link home without depending on the home feature. Link to pages with a normal `<a href>`.
 - **Web file names** are kebab-case, such as `account-status.svelte`. The component keeps its capitalized name in code, because Svelte needs it.
+- **Icons** come from [Lucide](https://lucide.dev/icons). Import each one by its own path, such as `@lucide/svelte/icons/log-out`, so only the icons we use reach the browser.
 - **Web functions never throw.** They return every outcome, each with its own `status`, such as `signed-in`, `signed-out` or `unavailable`. When a browser call can throw, such as `fetch`, catch it in the function that makes the call.
 - **The top of `src/`** only holds what starts the app and puts the features together.
 - **No catch-all folders**, such as `components`, `lib`, `shared` or `utils`. Shared code belongs to the feature it is about, and other features use it from there.
