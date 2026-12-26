@@ -11,35 +11,43 @@ async fn main() {
 }
 
 async fn start_server() -> Result<(), String> {
-    let application_url = read_application_url()?;
-    let pool = connect_to_database().await?;
+    let database_url = read_setting(
+        "DATABASE_URL",
+        "For a local database, set it to postgres:///tjikko",
+    )?;
+    let application_url = read_setting(
+        "APPLICATION_URL",
+        "For local development, set it to http://localhost:5173",
+    )?;
+    let auth_provider_url = read_setting(
+        "AUTH_PROVIDER_URL",
+        "Copy the Auth URL from the Neon console, under Settings > Better Auth > Project Info",
+    )?;
+
+    let pool = connect_to_database(&database_url).await?;
 
     let port = env::var("PORT").unwrap_or_else(|_| "8080".to_string());
     let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}"))
         .await
         .unwrap();
-    axum::serve(listener, server::app(pool, application_url, String::new()))
-        .await
-        .unwrap();
+    axum::serve(
+        listener,
+        server::app(pool, application_url, auth_provider_url),
+    )
+    .await
+    .unwrap();
 
     Ok(())
 }
 
-fn read_application_url() -> Result<String, String> {
-    env::var("APPLICATION_URL").map_err(|_| {
-        "APPLICATION_URL is not set. For local development, set it to http://localhost:5173"
-            .to_string()
-    })
+fn read_setting(name: &str, how_to_set: &str) -> Result<String, String> {
+    env::var(name).map_err(|_| format!("{name} is not set. {how_to_set}"))
 }
 
-async fn connect_to_database() -> Result<PgPool, String> {
-    let url = env::var("DATABASE_URL").map_err(|_| {
-        "DATABASE_URL is not set. For a local database, set it to postgres:///tjikko".to_string()
-    })?;
+async fn connect_to_database(url: &str) -> Result<PgPool, String> {
+    prepare_database_tables(url).await?;
 
-    prepare_database_tables(&url).await?;
-
-    PgPool::connect(&url)
+    PgPool::connect(url)
         .await
         .map_err(|error| format!("Could not connect to the database.\n{error}"))
 }
