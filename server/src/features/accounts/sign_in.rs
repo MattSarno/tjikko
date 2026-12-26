@@ -1,5 +1,8 @@
 use axum::{Json, extract::State, http::StatusCode};
-use axum_extra::extract::{CookieJar, cookie::Cookie};
+use axum_extra::extract::{
+    CookieJar,
+    cookie::{Cookie, SameSite},
+};
 use serde::Deserialize;
 use sqlx::PgPool;
 
@@ -42,5 +45,8 @@ pub async fn sign_in(
 fn session_cookie(session_id: &SessionId) -> Cookie<'static> {
     Cookie::build((SESSION_COOKIE, session_id.as_str().to_string()))
         .path("/")
+        .http_only(true)
+        .secure(true)
+        .same_site(SameSite::Lax)
         .build()
 }
