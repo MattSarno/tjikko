@@ -18,9 +18,20 @@ export async function sendCode(email: string): Promise<SentCode> {
   if (!posted.response.ok) return { status: "unavailable" };
 
   try {
-    const { codeLength } = await posted.response.json();
-    return { status: "sent", codeLength };
+    const body: unknown = await posted.response.json();
+    if (!hasCodeLength(body)) return { status: "unavailable" };
+
+    return { status: "sent", codeLength: body.codeLength };
   } catch {
     return { status: "unavailable" };
   }
+}
+
+function hasCodeLength(body: unknown): body is { codeLength: number } {
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    "codeLength" in body &&
+    typeof body.codeLength === "number"
+  );
 }
