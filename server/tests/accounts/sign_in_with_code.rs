@@ -54,6 +54,22 @@ async fn session_cookie_is_locked_down(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn session_cookie_has_no_unexpected_rules(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    let cookie = session_cookie(&response).expect("no session cookie was set");
+    let mut rules: Vec<&str> = cookie
+        .split("; ")
+        .skip(1)
+        .map(|rule| rule.split('=').next().unwrap())
+        .collect();
+    rules.sort();
+    assert_eq!(rules, ["HttpOnly", "Max-Age", "Path", "SameSite", "Secure"]);
+}
+
+#[sqlx::test]
 async fn browser_keeps_session_for_a_year(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
@@ -89,6 +105,21 @@ async fn code_with_too_many_tries_does_not_sign_in(pool: PgPool) {
     let response = sign_in_with_code(&pool, &neon, CODE_WITH_TOO_MANY_TRIES).await;
 
     assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
+}
+
+#[sqlx::test]
+async fn bad_code_creates_no_account(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    for code in ["000000", EXPIRED_CODE, CODE_WITH_TOO_MANY_TRIES] {
+        sign_in_with_code(&pool, &neon, code).await;
+    }
+
+    let accounts: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(accounts, 0);
 }
 
 #[sqlx::test]

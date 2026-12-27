@@ -74,6 +74,24 @@ async fn other_website_in_older_browser_cannot_ask_for_code(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn disguised_website_in_older_browser_cannot_ask_for_code(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    for website in [
+        "null",
+        "http://localhost:5173.evil.example",
+        "http://localhost:51730",
+        "http://evil-localhost:5173",
+        "https://localhost:5173",
+    ] {
+        let status = ask_from_older_browser(pool.clone(), &neon, website).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "for {website}");
+    }
+
+    assert!(neon.emailed().is_empty());
+}
+
+#[sqlx::test]
 async fn unsent_code_is_reported(pool: PgPool) {
     let neon = PretendNeon::start_broken().await;
 
