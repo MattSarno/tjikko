@@ -69,6 +69,8 @@ pub async fn sign_in(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
 
+    limits.forget_code_tries(&request.email).await;
+
     let with_session = CookieJar::new().add(session_id.to_cookie());
     Ok((StatusCode::NO_CONTENT, with_session))
 }

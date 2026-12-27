@@ -5,7 +5,7 @@ use axum::{
 use sqlx::PgPool;
 
 use super::{
-    sign_in_attempts::{Attempt, save_unless_limited},
+    sign_in_attempts::{Attempt, delete_attempts, save_unless_limited},
     visitor::identify_visitor,
 };
 
@@ -83,6 +83,14 @@ impl SignInLimits {
     pub async fn count_code_try(&self, email: &str, headers: &HeaderMap) -> Result<(), Refusal> {
         self.count(&TRY_CODE, email, headers).await?;
         Ok(())
+    }
+
+    pub async fn forget_code_tries(&self, email: &str) {
+        let forgotten = delete_attempts(&self.pool, &TRY_CODE, &email.to_lowercase()).await;
+
+        if let Err(error) = forgotten {
+            eprintln!("Could not forget someone's sign-in tries.\n{error}");
+        }
     }
 
     async fn count(

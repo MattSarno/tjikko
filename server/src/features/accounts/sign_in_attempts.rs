@@ -24,6 +24,20 @@ pub async fn save_unless_limited(
     save_if_still_allowed(transaction, action, email, visitor).await
 }
 
+pub async fn delete_attempts(
+    pool: &PgPool,
+    action: &Action,
+    email: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM sign_in_attempts WHERE action = $1 AND email = $2")
+        .bind(action.name)
+        .bind(email)
+        .execute(pool)
+        .await?;
+
+    Ok(())
+}
+
 async fn make_others_wait_their_turn(
     transaction: &mut PgTransaction<'_>,
 ) -> Result<(), sqlx::Error> {
