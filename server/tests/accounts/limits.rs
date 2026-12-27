@@ -82,6 +82,27 @@ async fn last_code_of_the_day_says_to_wait_for_the_day_limit(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn unsent_code_says_when_to_ask_again(pool: PgPool) {
+    let neon = PretendNeon::start_broken().await;
+    let app = app(&pool, &neon);
+
+    let unsent = ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+
+    assert_eq!(unsent.status(), StatusCode::BAD_GATEWAY);
+    assert_wait(&unsent, MINUTE);
+}
+
+#[sqlx::test]
+async fn auth_provider_limit_says_when_to_ask_again(pool: PgPool) {
+    let neon = PretendNeon::start_limiting().await;
+    let app = app(&pool, &neon);
+
+    let limited = ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+
+    assert_must_wait(&limited, MINUTE);
+}
+
+#[sqlx::test]
 async fn respelled_email_shares_its_limit(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let app = app(&pool, &neon);
