@@ -1,6 +1,7 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
   import type { HTMLInputAttributes } from "svelte/elements";
+  import Hint from "./hint.svelte";
 
   type Props = Omit<HTMLInputAttributes, "type"> & {
     type?: "text" | "email";
@@ -24,7 +25,6 @@
   const inputId = $props.id();
   const messageId = `${inputId}-message`;
   const message = $derived(error || success || hint);
-  const tone = $derived(error ? "error" : success ? "success" : "hint");
 
   export function select() {
     input.focus();
@@ -42,13 +42,15 @@
     aria-invalid={error ? "true" : undefined}
     aria-describedby={message ? messageId : undefined}
   />
-  {#if message}
-    <p id={messageId} class={tone}>
-      {#if tone === "success"}
-        <Check size="1em" aria-hidden="true" />
-      {/if}
-      {message}
+  {#if error}
+    <p id={messageId} class="error">{error}</p>
+  {:else if success}
+    <p id={messageId} class="success">
+      <Check size="1em" aria-hidden="true" />
+      {success}
     </p>
+  {:else if hint}
+    <Hint id={messageId}>{hint}</Hint>
   {/if}
 </div>
 
@@ -80,10 +82,6 @@
   p {
     margin: 0;
     font-size: var(--small-font-size);
-  }
-
-  .hint {
-    color: var(--muted-text);
   }
 
   .success {

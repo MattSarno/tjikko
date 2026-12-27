@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alert, Button, Field } from "../design-system";
+  import { Alert, Button, Field, Hint } from "../design-system";
   import Countdown from "./countdown.svelte";
   import RetryAlert from "./retry-alert.svelte";
   import { signIn, type BadCodeReason } from "./sign-in";
@@ -140,7 +140,7 @@
       {progress.status === "checking" ? "Checking…" : "Sign in"}
     </Button>
   {/if}
-  <p class="hint">Didn't get it? Check your spam folder, or send a new code.</p>
+  <Hint>Didn't get it? Check your spam folder, or send a new code.</Hint>
   <Button
     type="button"
     variant={needsNewCode ? "primary" : "quiet"}
@@ -169,10 +169,5 @@
   form {
     display: grid;
     gap: var(--medium-space);
-  }
-
-  .hint {
-    color: var(--muted-text);
-    font-size: var(--small-font-size);
   }
 </style>
