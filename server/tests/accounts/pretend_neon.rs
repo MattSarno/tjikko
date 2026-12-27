@@ -147,11 +147,7 @@ async fn check_code(
 }
 
 fn use_right_code(history: &History, email: &str) -> Response {
-    let mut signed_in = history.signed_in.lock().unwrap();
-    if signed_in.iter().any(|earlier| earlier == email) {
-        return refuse(StatusCode::BAD_REQUEST, "INVALID_OTP");
-    }
-    signed_in.push(email.to_string());
+    history.signed_in.lock().unwrap().push(email.to_string());
 
     let (name, _domain) = email.split_once('@').unwrap();
     format!(r#"{{"token":"neon-token","user":{{"id":"{name}-id","email":"{email}"}}}}"#)

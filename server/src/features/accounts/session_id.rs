@@ -35,10 +35,6 @@ impl SessionId {
             .build()
     }
 
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
     pub fn hash(&self) -> Vec<u8> {
         hash_secret(&self.0)
     }
