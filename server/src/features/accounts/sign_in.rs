@@ -2,19 +2,32 @@ use axum::{
     Json,
     extract::State,
     http::{HeaderMap, StatusCode},
-    response,
+    response::{self, ErrorResponse},
 };
 use axum_extra::extract::CookieJar;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 use super::{SignInLimits, possible_email::is_possible_email, start_session};
 use crate::features::sign_in_codes::{CodeCheck, SignInCodes};
 
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum BadCodeReason {
+    Wrong,
+    Expired,
+    TooManyTries,
+}
+
 #[derive(Deserialize)]
 pub struct SignInRequest {
     email: String,
     code: String,
+}
+
+#[derive(Serialize)]
+struct BadCode {
+    reason: BadCodeReason,
 }
 
 pub async fn sign_in(
@@ -30,7 +43,9 @@ pub async fn sign_in(
 
     let user = match codes.verify(&request.email, &request.code).await {
         CodeCheck::Right(user) => user,
-        CodeCheck::Bad => return Err(StatusCode::UNAUTHORIZED.into()),
+        CodeCheck::Wrong => return Err(bad_code(BadCodeReason::Wrong)),
+        CodeCheck::Expired => return Err(bad_code(BadCodeReason::Expired)),
+        CodeCheck::TooManyTries => return Err(bad_code(BadCodeReason::TooManyTries)),
         CodeCheck::Malformed => return Err(StatusCode::BAD_REQUEST.into()),
         CodeCheck::LimitReached => return Err(StatusCode::TOO_MANY_REQUESTS.into()),
         CodeCheck::Unavailable => return Err(StatusCode::BAD_GATEWAY.into()),
@@ -45,4 +60,8 @@ pub async fn sign_in(
 
     let cookies = CookieJar::new().add(session_id.to_cookie());
     Ok((StatusCode::NO_CONTENT, cookies))
+}
+
+fn bad_code(reason: BadCodeReason) -> ErrorResponse {
+    (StatusCode::UNAUTHORIZED, Json(BadCode { reason })).into()
 }
