@@ -7,6 +7,7 @@ export type SentCode = { status: "sent"; codeLength: number; retryAt: number | n
 
 export type SendCodeResult =
   | SentCode
+  | { status: "impossible-email"; retryAt: null }
   | { status: "too-many-codes"; retryAt: number | null }
   | { status: "unavailable"; retryAt: number | null };
 
@@ -14,6 +15,8 @@ export async function sendCode(email: string): Promise<SendCodeResult> {
   const posted = await postJson(SIGN_IN_CODES_ADDRESS, { email });
 
   if (posted.status === "unavailable") return { status: "unavailable", retryAt: null };
+
+  if (posted.response.status === 400) return { status: "impossible-email", retryAt: null };
 
   const retryAt = retryTime(posted.response);
   if (posted.response.status === 429) return { status: "too-many-codes", retryAt };
