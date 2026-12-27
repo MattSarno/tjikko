@@ -2,6 +2,8 @@ use sqlx::{PgPool, PgTransaction};
 
 use super::sign_in_limits::{Action, CountedBy, LONGEST_LIMIT, Limit};
 
+const REUSE_QUERY_PLAN: bool = false;
+
 pub enum Attempt {
     Saved { next_wait_seconds: Option<f64> },
     Limited { wait_seconds: f64 },
@@ -14,18 +16,12 @@ pub async fn save_unless_limited(
     visitor: &str,
 ) -> Result<Attempt, sqlx::Error> {
     let mut transaction = pool.begin().await?;
-    make_others_wait_their_turn(&mut transaction).await?;
-
     if let Some(wait_seconds) = longest_wait(&mut transaction, action, email, visitor).await? {
         return Ok(Attempt::Limited { wait_seconds });
     }
 
-    delete_old_attempts(&mut transaction).await?;
-    save_attempt(&mut transaction, action, email, visitor).await?;
-    let next_wait_seconds = longest_wait(&mut transaction, action, email, visitor).await?;
-    transaction.commit().await?;
-
-    Ok(Attempt::Saved { next_wait_seconds })
+    make_others_wait_their_turn(&mut transaction).await?;
+    save_if_still_allowed(transaction, action, email, visitor).await
 }
 
 async fn make_others_wait_their_turn(
@@ -36,6 +32,24 @@ async fn make_others_wait_their_turn(
         .await?;
 
     Ok(())
+}
+
+async fn save_if_still_allowed(
+    mut transaction: PgTransaction<'_>,
+    action: &Action,
+    email: &str,
+    visitor: &str,
+) -> Result<Attempt, sqlx::Error> {
+    if let Some(wait_seconds) = longest_wait(&mut transaction, action, email, visitor).await? {
+        return Ok(Attempt::Limited { wait_seconds });
+    }
+
+    delete_old_attempts(&mut transaction).await?;
+    save_attempt(&mut transaction, action, email, visitor).await?;
+    let next_wait_seconds = longest_wait(&mut transaction, action, email, visitor).await?;
+    transaction.commit().await?;
+
+    Ok(Attempt::Saved { next_wait_seconds })
 }
 
 async fn longest_wait(
@@ -82,6 +96,7 @@ async fn wait_for(
     .bind(only_email)
     .bind(only_visitor)
     .bind(limit.attempts - 1)
+    .persistent(REUSE_QUERY_PLAN)
     .fetch_optional(&mut **transaction)
     .await?;
 
