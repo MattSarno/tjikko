@@ -7,11 +7,10 @@ use axum::{
     response::Response,
 };
 use sqlx::PgPool;
-use tower::ServiceExt;
 
 use crate::{
-    browser::{email_shown, sign_in},
-    pretend_neon::TRUSTED_WEBSITE,
+    browser::{email_shown, send, sign_in},
+    pretend_neon::PretendNeon,
 };
 
 #[sqlx::test]
@@ -91,12 +90,5 @@ async fn sign_out(pool: &PgPool, session_id: &str, sent_from: &str) -> Response 
         .header(COOKIE, format!("__Host-session={session_id}"))
         .body(Body::empty())
         .unwrap();
-    let app = server::app(
-        pool.clone(),
-        TRUSTED_WEBSITE.to_string(),
-        "http://localhost:1/unused".to_string(),
-        None,
-    );
-
-    app.oneshot(request).await.unwrap()
+    send(pool, &PretendNeon::unreachable(), request).await
 }

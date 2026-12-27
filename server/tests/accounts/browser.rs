@@ -12,6 +12,16 @@ use tower::ServiceExt;
 
 use crate::pretend_neon::{PretendNeon, TRUSTED_WEBSITE};
 
+pub async fn send(pool: &PgPool, neon: &PretendNeon, request: Request<Body>) -> Response {
+    let app = server::app(
+        pool.clone(),
+        TRUSTED_WEBSITE.to_string(),
+        neon.url.clone(),
+        None,
+    );
+    app.oneshot(request).await.unwrap()
+}
+
 pub async fn sign_in(pool: &PgPool, auth_provider_id: &str, email: &str) -> String {
     let session_id = start_session(pool, auth_provider_id, email).await.unwrap();
     session_id.as_str().to_string()
@@ -24,8 +34,7 @@ pub async fn ask_for_code(pool: &PgPool, email: &str) -> String {
         .header(CONTENT_TYPE, "application/json")
         .body(Body::from(format!(r#"{{"email":"{email}"}}"#)))
         .unwrap();
-    let app = server::app(pool.clone(), TRUSTED_WEBSITE.to_string(), neon.url, None);
-    let response = app.oneshot(request).await.unwrap();
+    let response = send(pool, &neon, request).await;
 
     assert_eq!(response.status(), StatusCode::OK);
     cookie_to_send_back(&response)
@@ -45,15 +54,7 @@ pub async fn email_shown(pool: &PgPool, session_id: &str) -> Option<String> {
         .header(COOKIE, format!("__Host-session={session_id}"))
         .body(Body::empty())
         .unwrap();
-    let response = server::app(
-        pool.clone(),
-        TRUSTED_WEBSITE.to_string(),
-        "http://localhost:1/unused".to_string(),
-        None,
-    )
-    .oneshot(request)
-    .await
-    .unwrap();
+    let response = send(pool, &PretendNeon::unreachable(), request).await;
 
     if response.status() == StatusCode::UNAUTHORIZED {
         return None;

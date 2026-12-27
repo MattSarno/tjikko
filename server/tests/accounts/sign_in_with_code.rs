@@ -7,13 +7,10 @@ use axum::{
     response::Response,
 };
 use sqlx::PgPool;
-use tower::ServiceExt;
 
 use crate::{
-    browser::{ask_for_code, email_shown, sign_in},
-    pretend_neon::{
-        CODE_WITH_TOO_MANY_TRIES, EXPIRED_CODE, PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE,
-    },
+    browser::{ask_for_code, email_shown, send, sign_in},
+    pretend_neon::{CODE_WITH_TOO_MANY_TRIES, EXPIRED_CODE, PretendNeon, RIGHT_CODE},
     running_server::{log_after_asking_for_code, log_after_signing_in},
 };
 
@@ -348,16 +345,6 @@ fn sign_in_request(code: &str, sent_from: &str, cookies: &str) -> Request<Body> 
         .header(COOKIE, cookies)
         .body(Body::from(body))
         .unwrap()
-}
-
-async fn send(pool: &PgPool, neon: &PretendNeon, request: Request<Body>) -> Response {
-    let app = server::app(
-        pool.clone(),
-        TRUSTED_WEBSITE.to_string(),
-        neon.url.clone(),
-        None,
-    );
-    app.oneshot(request).await.unwrap()
 }
 
 fn session_cookie(response: &Response) -> Option<&str> {

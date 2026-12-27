@@ -7,9 +7,11 @@ use axum::{
     response::Response,
 };
 use sqlx::PgPool;
-use tower::ServiceExt;
 
-use crate::{browser::sign_in, pretend_neon::TRUSTED_WEBSITE};
+use crate::{
+    browser::{send, sign_in},
+    pretend_neon::PretendNeon,
+};
 
 #[sqlx::test]
 async fn signed_in_email_is_never_stored(pool: PgPool) {
@@ -19,7 +21,7 @@ async fn signed_in_email_is_never_stored(pool: PgPool) {
         .header(COOKIE, format!("__Host-session={session}"))
         .body(Body::empty())
         .unwrap();
-    let response = send(pool, request).await;
+    let response = send(&pool, &PretendNeon::unreachable(), request).await;
 
     assert_eq!(response.status(), StatusCode::OK);
     assert_never_stored(&response);
@@ -31,7 +33,7 @@ async fn refused_website_response_is_never_stored(pool: PgPool) {
         .header("Sec-Fetch-Site", "cross-site")
         .body(Body::empty())
         .unwrap();
-    let response = send(pool, request).await;
+    let response = send(&pool, &PretendNeon::unreachable(), request).await;
 
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     assert_never_stored(&response);
@@ -40,20 +42,10 @@ async fn refused_website_response_is_never_stored(pool: PgPool) {
 #[sqlx::test]
 async fn unknown_api_address_response_is_never_stored(pool: PgPool) {
     let request = Request::get("/api/unknown").body(Body::empty()).unwrap();
-    let response = send(pool, request).await;
+    let response = send(&pool, &PretendNeon::unreachable(), request).await;
 
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     assert_never_stored(&response);
-}
-
-async fn send(pool: PgPool, request: Request<Body>) -> Response {
-    let app = server::app(
-        pool,
-        TRUSTED_WEBSITE.to_string(),
-        "http://localhost:1/unused".to_string(),
-        None,
-    );
-    app.oneshot(request).await.unwrap()
 }
 
 fn assert_never_stored(response: &Response) {
