@@ -6,7 +6,7 @@ use sqlx::PgPool;
 
 use super::{
     sign_in_attempts::{Attempt, save_unless_limited},
-    visitor::identify_visitor,
+    visitor::Visitor,
 };
 
 pub const LONGEST_LIMIT: f64 = DAY;
@@ -17,6 +17,7 @@ pub const ASK_FOR_CODE: Action = Action {
         Limit::new(CountedBy::Email, 1, MINUTE),
         Limit::new(CountedBy::Email, 10, DAY),
         Limit::new(CountedBy::Visitor, 10, HOUR),
+        Limit::new(CountedBy::Neighborhood, 30, HOUR),
         Limit::new(CountedBy::Everyone, 100, HOUR),
     ],
 };
@@ -39,6 +40,7 @@ pub enum CountedBy {
     Email,
     Code,
     Visitor,
+    Neighborhood,
     Everyone,
 }
 
@@ -93,7 +95,7 @@ impl SignInLimits {
         headers: &HeaderMap,
     ) -> Result<Option<f64>, Refusal> {
         let email = email.to_lowercase();
-        let visitor = identify_visitor(headers, self.visitor_address_header.as_deref());
+        let visitor = Visitor::identify(headers, self.visitor_address_header.as_deref());
 
         let attempt = save_unless_limited(&self.pool, action, &email, &visitor)
             .await
