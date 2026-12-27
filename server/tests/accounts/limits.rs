@@ -26,6 +26,7 @@ const HOUR: Duration = Duration::from_secs(60 * 60);
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 const ADDRESS_HEADER: &str = "CF-Connecting-IP";
+const NO_COOKIES: &str = "";
 const WRONG_CODE: &str = "000000";
 
 #[sqlx::test]
@@ -312,6 +313,72 @@ async fn email_gets_twenty_tries_a_day(pool: PgPool) {
     )
     .await;
     assert_eq!(day_later.status(), StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
+async fn guesses_from_other_browsers_do_not_lock_email_out(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+
+    for _ in 1..=20 {
+        try_code(
+            &app,
+            NO_COOKIES,
+            "fern@example.com",
+            WRONG_CODE,
+            "198.51.100.1",
+        )
+        .await;
+    }
+
+    let fern = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+    let response = try_code(&app, &fern, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
+async fn guesses_after_asking_do_not_lock_email_out(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+
+    let stranger = asked_browser(&app, "fern@example.com", "198.51.100.1").await;
+    for _ in 1..=20 {
+        try_code(
+            &app,
+            &stranger,
+            "fern@example.com",
+            WRONG_CODE,
+            "198.51.100.1",
+        )
+        .await;
+    }
+    let_time_pass(&pool, MINUTE).await;
+
+    let fern = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+    let response = try_code(&app, &fern, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
+async fn only_latest_browser_to_ask_can_try_code(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+    let stranger = asked_browser(&app, "fern@example.com", "198.51.100.1").await;
+    let_time_pass(&pool, MINUTE).await;
+    let fern = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+
+    let refused = try_code(
+        &app,
+        &stranger,
+        "fern@example.com",
+        RIGHT_CODE,
+        "198.51.100.1",
+    )
+    .await;
+    assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+
+    let response = try_code(&app, &fern, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
 }
 
 #[sqlx::test]

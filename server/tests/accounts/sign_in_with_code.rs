@@ -17,6 +17,8 @@ use crate::{
     running_server::{log_after_asking_for_code, log_after_signing_in},
 };
 
+const NO_COOKIES: &str = "";
+
 #[sqlx::test]
 async fn right_code_signs_in(pool: PgPool) {
     let neon = PretendNeon::start().await;
@@ -246,6 +248,40 @@ async fn redirected_code_does_not_sign_in(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn code_only_works_in_browser_that_asked(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let browser = ask_for_code(&pool, "fern@example.com").await;
+
+    let elsewhere = try_code(&pool, &neon, RIGHT_CODE, NO_COOKIES).await;
+    assert_not_signed_in(&elsewhere, StatusCode::UNAUTHORIZED);
+    assert_reason(elsewhere, "expired").await;
+
+    let response = try_code(&pool, &neon, RIGHT_CODE, &browser).await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
+async fn asking_for_own_code_does_not_allow_trying_someone_elses(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    ask_for_code(&pool, "fern@example.com").await;
+    let stranger = ask_for_code(&pool, "stranger@example.com").await;
+
+    let response = try_code(&pool, &neon, RIGHT_CODE, &stranger).await;
+
+    assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
+}
+
+#[sqlx::test]
+async fn guess_from_another_browser_is_refused_before_auth_provider(pool: PgPool) {
+    let broken = PretendNeon::start_broken().await;
+    ask_for_code(&pool, "fern@example.com").await;
+
+    let response = try_code(&pool, &broken, "000000", NO_COOKIES).await;
+
+    assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
+}
+
+#[sqlx::test]
 async fn malformed_code_is_refused_before_auth_provider(pool: PgPool) {
     let broken = PretendNeon::start_broken().await;
 
@@ -260,7 +296,7 @@ async fn malformed_code_is_refused_before_auth_provider(pool: PgPool) {
 async fn impossible_email_cannot_sign_in(pool: PgPool) {
     let broken = PretendNeon::start_broken().await;
 
-    let mut request = sign_in_request(RIGHT_CODE, "same-origin", "");
+    let mut request = sign_in_request(RIGHT_CODE, "same-origin", NO_COOKIES);
     *request.body_mut() = Body::from(r#"{"email":"fern","code":"123456"}"#);
     let response = send(&pool, &broken, request).await;
 

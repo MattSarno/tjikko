@@ -2,7 +2,7 @@ use axum::{
     body::{Body, to_bytes},
     http::{
         Request, StatusCode,
-        header::{CONTENT_TYPE, HOST, ORIGIN},
+        header::{CONTENT_TYPE, HOST, ORIGIN, SET_COOKIE},
     },
 };
 use sqlx::PgPool;
@@ -33,6 +33,27 @@ async fn asking_for_code_says_how_long_it_is(pool: PgPool) {
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
     let right_length = RIGHT_CODE.len();
     assert_eq!(body, format!(r#"{{"codeLength":{right_length}}}"#));
+}
+
+#[sqlx::test]
+async fn cookie_from_asking_is_locked_down(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone(), None);
+    let response = app.oneshot(code_request("fern@example.com")).await.unwrap();
+
+    let cookie = response
+        .headers()
+        .get(SET_COOKIE)
+        .expect("no cookie was set");
+    let cookie = cookie.to_str().unwrap();
+    assert!(cookie.starts_with("__Host-"), "{cookie}");
+    for rule in ["HttpOnly", "Secure", "SameSite=Lax", "Path=/"] {
+        assert!(
+            cookie.split("; ").any(|set| set == rule),
+            "{rule} is missing from {cookie}"
+        );
+    }
 }
 
 #[sqlx::test]
