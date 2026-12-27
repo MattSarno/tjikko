@@ -8,8 +8,13 @@ use super::{
 const REUSE_QUERY_PLAN: bool = false;
 
 pub enum Attempt {
-    Saved { next_wait_seconds: Option<f64> },
-    Limited { wait_seconds: f64 },
+    Saved {
+        next_wait_seconds: Option<f64>,
+        used_up_everyones_limit: bool,
+    },
+    Limited {
+        wait_seconds: f64,
+    },
 }
 
 pub async fn save_unless_limited(
@@ -50,9 +55,14 @@ async fn save_if_still_allowed(
     delete_old_attempts(&mut transaction).await?;
     save_attempt(&mut transaction, action, email, visitor).await?;
     let next_wait_seconds = longest_wait(&mut transaction, action, email, visitor).await?;
+    let used_up_everyones_limit =
+        is_everyones_limit_used_up(&mut transaction, action, email, visitor).await?;
     transaction.commit().await?;
 
-    Ok(Attempt::Saved { next_wait_seconds })
+    Ok(Attempt::Saved {
+        next_wait_seconds,
+        used_up_everyones_limit,
+    })
 }
 
 async fn longest_wait(
@@ -70,6 +80,22 @@ async fn longest_wait(
     }
 
     Ok(longest)
+}
+
+async fn is_everyones_limit_used_up(
+    transaction: &mut PgTransaction<'_>,
+    action: &Action,
+    email: &str,
+    visitor: &Visitor,
+) -> Result<bool, sqlx::Error> {
+    for limit in action.limits {
+        if matches!(limit.counted_by, CountedBy::Everyone) {
+            let wait = wait_for(transaction, action, limit, email, visitor).await?;
+            return Ok(wait.is_some());
+        }
+    }
+
+    Ok(false)
 }
 
 async fn wait_for(

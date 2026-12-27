@@ -105,7 +105,17 @@ impl SignInLimits {
             })?;
 
         match attempt {
-            Attempt::Saved { next_wait_seconds } => Ok(next_wait_seconds),
+            Attempt::Saved {
+                next_wait_seconds,
+                used_up_everyones_limit,
+            } => {
+                if used_up_everyones_limit {
+                    eprintln!(
+                        "Nobody new can sign in for now. The limit everyone shares is used up."
+                    );
+                }
+                Ok(next_wait_seconds)
+            }
             Attempt::Limited { wait_seconds } => Err(Refusal::TooMany { wait_seconds }),
         }
     }
