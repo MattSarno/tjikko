@@ -219,6 +219,42 @@ async fn impossible_email_is_refused_before_auth_provider(pool: PgPool) {
     assert!(neon.emailed().is_empty());
 }
 
+#[sqlx::test]
+async fn incomplete_email_is_refused_before_auth_provider(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    for email in [
+        "fern@",
+        "@example.com",
+        "fern@example",
+        "fern@.com",
+        "fern@example.",
+        "fern@@example.com",
+        "fern smith@example.com",
+        "fern@exam ple.com",
+    ] {
+        let status = ask_for_code(&pool, &neon, email).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "for {email:?}");
+    }
+
+    assert!(neon.emailed().is_empty());
+}
+
+#[sqlx::test]
+async fn unusual_email_can_still_ask_for_code(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    for email in [
+        "fern+garden@example.com",
+        "o'fern@example.com",
+        "f@garden.example.co.uk",
+        "fern_1@xn--bcher-kva.example",
+    ] {
+        let status = ask_for_code(&pool, &neon, email).await;
+        assert_eq!(status, StatusCode::OK, "for {email:?}");
+    }
+}
+
 async fn ask_for_code(pool: &PgPool, neon: &PretendNeon, email: &str) -> StatusCode {
     let app = server::app(
         pool.clone(),

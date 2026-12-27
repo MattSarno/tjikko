@@ -18,6 +18,7 @@ use tower::ServiceExt;
 use crate::{
     browser::cookie_to_send_back,
     pretend_neon::{PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE},
+    running_server::log_after_asking_for_code,
 };
 
 const SECOND: Duration = Duration::from_secs(1);
@@ -148,6 +149,23 @@ async fn visitor_cannot_dodge_limit_within_own_ipv6_network(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn neighboring_ipv6_networks_together_get_thirty_codes_an_hour(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+
+    for network in 1..=3 {
+        ask_for_ten_people(&app, &format!("2001:db8:1:{network}::1")).await;
+    }
+
+    let neighbor = ask_for_code(&app, "fern@example.com", "2001:db8:1:4::1").await;
+    assert_must_wait(&neighbor, HOUR);
+    assert_allowed(&ask_for_code(&app, "fern@example.com", "2001:db8:2:1::1").await);
+
+    let_time_pass(&pool, HOUR).await;
+    assert_allowed(&ask_for_code(&app, "moss@example.com", "2001:db8:1:4::1").await);
+}
+
+#[sqlx::test]
 async fn visitor_cannot_dodge_limit_with_made_up_header(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let app = app(&pool, &neon);
@@ -196,6 +214,39 @@ async fn everyone_together_gets_hundred_codes_an_hour(pool: PgPool) {
 
     let_time_pass(&pool, HOUR).await;
     assert_allowed(&ask_for_code(&app, "fern@example.com", "198.51.100.1").await);
+}
+
+#[sqlx::test]
+async fn using_up_everyones_limit_is_logged(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    save_code_requests(&pool, 99).await;
+
+    let log = log_after_asking_for_code(&pool, &neon).await;
+
+    assert!(log.contains("everyone"), "nothing was logged: {log:?}");
+    assert!(!log.contains("fern@example.com"), "{log}");
+}
+
+#[sqlx::test]
+async fn being_near_everyones_limit_is_not_logged(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    save_code_requests(&pool, 98).await;
+
+    let log = log_after_asking_for_code(&pool, &neon).await;
+
+    assert_eq!(log, "");
+}
+
+#[sqlx::test]
+async fn impossible_email_does_not_use_up_limit(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+
+    for number in 1..=10 {
+        ask_for_code(&app, &format!("{number}@"), "192.0.2.1").await;
+    }
+
+    assert_allowed(&ask_for_code(&app, "fern@example.com", "192.0.2.1").await);
 }
 
 #[sqlx::test]
@@ -418,6 +469,18 @@ async fn let_time_pass(pool: &PgPool, time: Duration) {
         .execute(pool)
         .await
         .unwrap();
+}
+
+async fn save_code_requests(pool: &PgPool, count: i32) {
+    sqlx::query(
+        "INSERT INTO sign_in_attempts (action, email, visitor)
+         SELECT 'ask for code', number || '@example.com', 'visitor ' || number
+         FROM generate_series(1, $1) AS number",
+    )
+    .bind(count)
+    .execute(pool)
+    .await
+    .unwrap();
 }
 
 async fn ask_for_ten_people(app: &Router, address: &str) {
