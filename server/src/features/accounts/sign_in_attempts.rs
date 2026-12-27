@@ -2,30 +2,30 @@ use sqlx::{PgPool, PgTransaction};
 
 use super::sign_in_limits::{Action, CountedBy, LONGEST_LIMIT, Limit};
 
+pub enum Attempt {
+    Saved { next_wait_seconds: Option<f64> },
+    Limited { wait_seconds: f64 },
+}
+
 pub async fn save_unless_limited(
     pool: &PgPool,
     action: &Action,
     email: &str,
     visitor: &str,
-) -> Result<Option<f64>, sqlx::Error> {
+) -> Result<Attempt, sqlx::Error> {
     let mut transaction = pool.begin().await?;
     make_others_wait_their_turn(&mut transaction).await?;
 
-    let mut longest_wait = None;
-    for limit in action.limits {
-        let wait = wait_for(&mut transaction, action, limit, email, visitor).await?;
-        if wait > longest_wait {
-            longest_wait = wait;
-        }
+    if let Some(wait_seconds) = longest_wait(&mut transaction, action, email, visitor).await? {
+        return Ok(Attempt::Limited { wait_seconds });
     }
 
-    if longest_wait.is_none() {
-        delete_old_attempts(&mut transaction).await?;
-        save_attempt(&mut transaction, action, email, visitor).await?;
-        transaction.commit().await?;
-    }
+    delete_old_attempts(&mut transaction).await?;
+    save_attempt(&mut transaction, action, email, visitor).await?;
+    let next_wait_seconds = longest_wait(&mut transaction, action, email, visitor).await?;
+    transaction.commit().await?;
 
-    Ok(longest_wait)
+    Ok(Attempt::Saved { next_wait_seconds })
 }
 
 async fn make_others_wait_their_turn(
@@ -36,6 +36,23 @@ async fn make_others_wait_their_turn(
         .await?;
 
     Ok(())
+}
+
+async fn longest_wait(
+    transaction: &mut PgTransaction<'_>,
+    action: &Action,
+    email: &str,
+    visitor: &str,
+) -> Result<Option<f64>, sqlx::Error> {
+    let mut longest = None;
+    for limit in action.limits {
+        let wait = wait_for(transaction, action, limit, email, visitor).await?;
+        if wait > longest {
+            longest = wait;
+        }
+    }
+
+    Ok(longest)
 }
 
 async fn wait_for(

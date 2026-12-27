@@ -2,7 +2,7 @@
   let { until, onfinished }: { until: number; onfinished: () => void } = $props();
 
   let now = $state(Date.now());
-  let secondsLeft = $derived(Math.max(0, Math.ceil((until - now) / 1000)));
+  const secondsLeft = $derived(Math.max(0, Math.ceil((until - now) / 1000)));
 
   $effect(() => {
     const timer = setInterval(() => {

@@ -1,5 +1,5 @@
 use axum::{
-    body::Body,
+    body::{Body, to_bytes},
     http::{
         Request, StatusCode,
         header::{CONTENT_TYPE, COOKIE, SET_COOKIE},
@@ -89,6 +89,33 @@ async fn code_with_too_many_tries_does_not_sign_in(pool: PgPool) {
     let response = sign_in_with_code(&pool, &neon, CODE_WITH_TOO_MANY_TRIES).await;
 
     assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
+}
+
+#[sqlx::test]
+async fn wrong_code_says_it_is_wrong(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let response = sign_in_with_code(&pool, &neon, "000000").await;
+
+    assert_reason(response, "wrong").await;
+}
+
+#[sqlx::test]
+async fn expired_code_says_it_expired(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let response = sign_in_with_code(&pool, &neon, EXPIRED_CODE).await;
+
+    assert_reason(response, "expired").await;
+}
+
+#[sqlx::test]
+async fn code_with_too_many_tries_says_so(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let response = sign_in_with_code(&pool, &neon, CODE_WITH_TOO_MANY_TRIES).await;
+
+    assert_reason(response, "too-many-tries").await;
 }
 
 #[sqlx::test]
@@ -255,6 +282,12 @@ fn session_id(response: &Response) -> String {
     let (name_and_id, _rules) = cookie.split_once("; ").unwrap();
     let id = name_and_id.strip_prefix("__Host-session=").unwrap();
     id.to_string()
+}
+
+async fn assert_reason(response: Response, reason: &str) {
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body = String::from_utf8(body.to_vec()).unwrap();
+    assert_eq!(body, format!(r#"{{"reason":"{reason}"}}"#));
 }
 
 fn assert_not_signed_in(response: &Response, status: StatusCode) {

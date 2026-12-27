@@ -9,7 +9,9 @@ const CODE_LENGTH: usize = 6;
 const SEND_CODE_PATH: &str = "/email-otp/send-verification-otp";
 const VERIFY_CODE_PATH: &str = "/sign-in/email-otp";
 const SIGN_IN_CODE_TYPE: &str = "sign-in";
-const BAD_CODE_REASONS: [&str; 3] = ["INVALID_OTP", "OTP_EXPIRED", "TOO_MANY_ATTEMPTS"];
+const WRONG_CODE_REASON: &str = "INVALID_OTP";
+const EXPIRED_CODE_REASON: &str = "OTP_EXPIRED";
+const TOO_MANY_TRIES_REASON: &str = "TOO_MANY_ATTEMPTS";
 const TIMEOUT_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Clone)]
@@ -98,14 +100,17 @@ impl SignInCodes {
                 format!("Neon could not check a sign-in code: {status}, with no readable reason.")
             })?;
 
-            if BAD_CODE_REASONS.contains(&refusal.reason.as_str()) {
-                return Ok(CodeCheck::Bad);
-            }
-
-            let reason = reason_safe_to_log(&refusal.reason);
-            return Err(format!(
-                "Neon refused to check a sign-in code: {status}, {reason}."
-            ));
+            return match refusal.reason.as_str() {
+                WRONG_CODE_REASON => Ok(CodeCheck::Wrong),
+                EXPIRED_CODE_REASON => Ok(CodeCheck::Expired),
+                TOO_MANY_TRIES_REASON => Ok(CodeCheck::TooManyTries),
+                other => {
+                    let reason = reason_safe_to_log(other);
+                    Err(format!(
+                        "Neon refused to check a sign-in code: {status}, {reason}."
+                    ))
+                }
+            };
         }
 
         let verified: VerifiedCode = response.json().await.map_err(|_| {

@@ -8,8 +8,10 @@
   import CodeStep from "./code-step.svelte";
   import { refreshSession } from "./current-session.svelte";
   import EmailStep from "./email-step.svelte";
+  import type { SentCode } from "./sign-in-codes";
 
-  let sentCode = $state<{ email: string; length: number } | null>(null);
+  let email = $state("");
+  let sentCode = $state<SentCode | null>(null);
 
   function finish() {
     refreshSession();
@@ -30,11 +32,12 @@
       </aside>
       <div class="step">
         {#if sentCode === null}
-          <EmailStep onsent={(email, length) => (sentCode = { email, length })} />
+          <EmailStep bind:email onsent={(code) => (sentCode = code)} />
         {:else}
           <CodeStep
-            email={sentCode.email}
-            codeLength={sentCode.length}
+            {email}
+            {sentCode}
+            onsent={(code) => (sentCode = code)}
             onsignedin={finish}
             onchangeemail={() => (sentCode = null)}
           />

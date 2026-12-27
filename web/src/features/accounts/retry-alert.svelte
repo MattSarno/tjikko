@@ -8,7 +8,7 @@
   let { retryAt, onfinished, children }: Props = $props();
 </script>
 
-<Alert variant="error">
+<Alert>
   {@render children()}
   {#if retryAt === null}
     Please wait a moment and try again.

@@ -56,6 +56,53 @@ async fn email_gets_ten_codes_a_day(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn sent_code_says_when_to_ask_again(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+
+    let sent = ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+
+    assert_allowed(&sent);
+    assert_wait(&sent, MINUTE);
+}
+
+#[sqlx::test]
+async fn last_code_of_the_day_says_to_wait_for_the_day_limit(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+
+    for _ in 1..=9 {
+        ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+        let_time_pass(&pool, HOUR).await;
+    }
+    let tenth = ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+
+    assert_allowed(&tenth);
+    assert_wait(&tenth, DAY - 9 * HOUR);
+}
+
+#[sqlx::test]
+async fn unsent_code_says_when_to_ask_again(pool: PgPool) {
+    let neon = PretendNeon::start_broken().await;
+    let app = app(&pool, &neon);
+
+    let unsent = ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+
+    assert_eq!(unsent.status(), StatusCode::BAD_GATEWAY);
+    assert_wait(&unsent, MINUTE);
+}
+
+#[sqlx::test]
+async fn auth_provider_limit_says_when_to_ask_again(pool: PgPool) {
+    let neon = PretendNeon::start_limiting().await;
+    let app = app(&pool, &neon);
+
+    let limited = ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+
+    assert_must_wait(&limited, MINUTE);
+}
+
+#[sqlx::test]
 async fn respelled_email_shares_its_limit(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let app = app(&pool, &neon);
@@ -274,7 +321,11 @@ fn assert_allowed(response: &Response) {
 #[track_caller]
 fn assert_must_wait(response: &Response, expected: Duration) {
     assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_wait(response, expected);
+}
 
+#[track_caller]
+fn assert_wait(response: &Response, expected: Duration) {
     let wait = response.headers().get(RETRY_AFTER).expect("no wait given");
     let seconds: u64 = wait.to_str().unwrap().parse().unwrap();
 

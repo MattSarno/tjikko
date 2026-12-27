@@ -6,7 +6,9 @@ pub enum CodeDelivery {
 
 pub enum CodeCheck {
     Right(VerifiedUser),
-    Bad,
+    Wrong,
+    Expired,
+    TooManyTries,
     Malformed,
     LimitReached,
     Unavailable,
