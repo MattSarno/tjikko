@@ -61,7 +61,10 @@ impl SignInCodes {
             .post(SEND_CODE_PATH, &body)
             .send()
             .await
-            .map_err(|error| format!("Could not reach Neon to send a sign-in code.\n{error:?}"))?;
+            .map_err(|error| {
+                let error = error.without_url();
+                format!("Could not reach Neon to send a sign-in code.\n{error:?}")
+            })?;
 
         let status = response.status();
         if status == StatusCode::TOO_MANY_REQUESTS {
@@ -88,7 +91,10 @@ impl SignInCodes {
             .post(VERIFY_CODE_PATH, &body)
             .send()
             .await
-            .map_err(|error| format!("Could not reach Neon to check a sign-in code.\n{error:?}"))?;
+            .map_err(|error| {
+                let error = error.without_url();
+                format!("Could not reach Neon to check a sign-in code.\n{error:?}")
+            })?;
 
         let status = response.status();
         if status == StatusCode::TOO_MANY_REQUESTS {

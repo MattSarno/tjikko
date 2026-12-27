@@ -13,7 +13,7 @@ Then:
 1. Create the database, once: `createdb tjikko`
 2. Tell the server where it is: `export DATABASE_URL=postgres:///tjikko`
 3. Tell the server its own web address: `export APPLICATION_URL=http://localhost:5173`
-4. Tell the server where Neon Auth is: `export AUTH_PROVIDER_URL=<your Auth URL>`. In the Neon console, it is under Settings > Better Auth > Project Info. Keep signing up with email turned on there, or new people never get a code.
+4. Tell the server where Neon Auth is: `export AUTH_PROVIDER_URL=<your Auth URL>`. In the Neon console, it is under Settings > Better Auth > Project Info. Keep it secret: anyone who has it can go around Tjikko's sign-in limits. Keep signing up with email turned on there, or new people never get a code.
 5. Start the server, from `server/`: `cargo run`
 6. Start the web app, from `web/`: `pnpm install`, then `pnpm dev`
 7. Open http://localhost:5173. If the homepage shows a version number, the two are talking.
