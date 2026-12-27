@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alert, Button, Field } from "../design-system";
+  import { Alert, Button, Field, Hint } from "../design-system";
   import { createGarden, type CreateGardenResult, type GardenProblem } from "./create-garden";
   import type { Garden } from "./garden";
   import MonthSquares from "./month-squares.svelte";
@@ -23,6 +23,8 @@
   };
 
   let { oncreated, oncancel }: Props = $props();
+
+  const seasonHintId = $props.id();
 
   let name = $state("");
   let start = $state<string | null>(null);
@@ -67,14 +69,13 @@
       required
       bind:value={name}
     />
-    <fieldset>
+    <fieldset aria-describedby={seasonHintId}>
       <legend>Growing season</legend>
       <MonthSquares {start} {end} />
+      <Hint id={seasonHintId}>Usually your last spring frost to first fall frost.</Hint>
       <SeasonDate label="From" otherDate={end} bind:value={start} />
       <SeasonDate label="To" otherDate={start} bind:value={end} />
-      {#if progress.status === "ready" || progress.status === "saving"}
-        <p>Usually your last spring frost to first fall frost.</p>
-      {:else}
+      {#if progress.status !== "ready" && progress.status !== "saving"}
         <Alert>{failureMessage(progress)}</Alert>
       {/if}
     </fieldset>
@@ -106,12 +107,6 @@
   legend {
     padding: 0;
     font-weight: var(--bold);
-  }
-
-  p {
-    margin: 0;
-    color: var(--muted-text);
-    font-size: var(--small-font-size);
   }
 
   .actions {
