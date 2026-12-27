@@ -1,4 +1,4 @@
-import { postJson } from "./post-json";
+import { postJson } from "../http";
 import { retryTime } from "./retry-time";
 
 const SIGN_IN_CODES_ADDRESS = "/api/sign-in-codes";
