@@ -42,7 +42,7 @@
       Too many codes requested.
     </LimitAlert>
   {:else if progress.status === "unavailable"}
-    <Alert variant="error">We couldn't send your code. Please try again.</Alert>
+    <Alert>We couldn't send your code. Please try again.</Alert>
   {/if}
   <Button type="submit" disabled={progress.status === "sending"}>
     {progress.status === "sending" ? "Sending…" : "Send code"}

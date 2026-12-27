@@ -66,7 +66,7 @@
       Too many tries.
     </LimitAlert>
   {:else if progress.status === "unavailable"}
-    <Alert variant="error">We couldn't check your code. Please try again.</Alert>
+    <Alert>We couldn't check your code. Please try again.</Alert>
   {/if}
   <Button type="submit" disabled={progress.status === "checking"}>
     {progress.status === "checking" ? "Checking…" : "Sign in"}

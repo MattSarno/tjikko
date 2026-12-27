@@ -16,6 +16,6 @@
       <Button variant="quiet" href={signInPath}>Sign in</Button>
     {/if}
   {:else}
-    <Alert variant="error">Sign-in unavailable</Alert>
+    <Alert>Sign-in unavailable</Alert>
   {/if}
 {/await}

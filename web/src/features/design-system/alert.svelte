@@ -1,24 +1,15 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { variant, children }: { variant: "notice" | "error"; children: Snippet } = $props();
+  let { children }: { children: Snippet } = $props();
 </script>
 
-<div class={variant} role={variant === "error" ? "alert" : "status"}>{@render children()}</div>
+<p role="alert">{@render children()}</p>
 
 <style>
-  div {
-    padding: var(--small-space) var(--medium-space);
-    border-radius: var(--control-radius);
-  }
-
-  .notice {
-    background: var(--notice-background);
-    color: var(--text);
-  }
-
-  .error {
-    background: var(--error-background);
+  p {
+    margin: 0;
     color: var(--error);
+    font-size: var(--small-font-size);
   }
 </style>

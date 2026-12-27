@@ -33,7 +33,9 @@
   </div>
   <hr />
   {#if progress === "failed"}
-    <Alert variant="error">We couldn't sign you out. Please try again.</Alert>
+    <div class="problem">
+      <Alert>We couldn't sign you out. Please try again.</Alert>
+    </div>
   {/if}
   <MenuItem icon={LogOut} disabled={progress === "signing-out"} onclick={leave}>
     {progress === "signing-out" ? "Signing out…" : "Sign out"}
@@ -70,6 +72,10 @@
     gap: var(--small-space);
     padding: var(--small-space);
     overflow-wrap: anywhere;
+  }
+
+  .problem {
+    padding: var(--small-space);
   }
 
   strong {
