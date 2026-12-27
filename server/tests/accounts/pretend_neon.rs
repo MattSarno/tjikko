@@ -51,6 +51,13 @@ impl PretendNeon {
         Self::start_always_responding(StatusCode::INTERNAL_SERVER_ERROR, "").await
     }
 
+    pub fn unreachable() -> Self {
+        Self {
+            url: "http://localhost:1/neondb/auth".to_string(),
+            history: History::default(),
+        }
+    }
+
     pub async fn start_with_unexpected_responses() -> Self {
         Self::start_always_responding(StatusCode::OK, r#"{"unexpected":true}"#).await
     }

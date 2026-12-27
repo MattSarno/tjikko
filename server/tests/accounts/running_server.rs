@@ -10,7 +10,17 @@ use sqlx::PgPool;
 
 use crate::pretend_neon::{PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE};
 
+pub async fn log_after_asking_for_code(pool: &PgPool, neon: &PretendNeon) -> String {
+    let body = r#"{"email":"fern@example.com"}"#.to_string();
+    log_after_posting(pool, neon, "/api/sign-in-codes", body).await
+}
+
 pub async fn log_after_signing_in(pool: &PgPool, neon: &PretendNeon) -> String {
+    let body = format!(r#"{{"email":"fern@example.com","code":"{RIGHT_CODE}"}}"#);
+    log_after_posting(pool, neon, "/api/session", body).await
+}
+
+async fn log_after_posting(pool: &PgPool, neon: &PretendNeon, path: &str, body: String) -> String {
     let database_url = database_url(pool);
 
     let mut server = Command::new(env!("CARGO_BIN_EXE_server"))
@@ -24,7 +34,7 @@ pub async fn log_after_signing_in(pool: &PgPool, neon: &PretendNeon) -> String {
         .unwrap();
 
     let server_url = wait_for_url(&mut server);
-    sign_in(&server_url).await;
+    post(format!("{server_url}{path}"), body).await;
 
     server.kill().unwrap();
     let output = server.wait_with_output().unwrap();
@@ -49,11 +59,9 @@ fn wait_for_url(server: &mut Child) -> String {
         .to_string()
 }
 
-async fn sign_in(server_url: &str) {
-    let body = format!(r#"{{"email":"fern@example.com","code":"{RIGHT_CODE}"}}"#);
-
+async fn post(url: String, body: String) {
     Client::new()
-        .post(format!("{server_url}/api/session"))
+        .post(url)
         .header("Sec-Fetch-Site", "same-origin")
         .header(CONTENT_TYPE, "application/json")
         .body(body)

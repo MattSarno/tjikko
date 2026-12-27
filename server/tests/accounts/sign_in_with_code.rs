@@ -14,7 +14,7 @@ use crate::{
     pretend_neon::{
         CODE_WITH_TOO_MANY_TRIES, EXPIRED_CODE, PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE,
     },
-    running_server::log_after_signing_in,
+    running_server::{log_after_asking_for_code, log_after_signing_in},
 };
 
 #[sqlx::test]
@@ -211,6 +211,19 @@ async fn signing_in_replaces_existing_session_id(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn signing_in_again_ends_previous_session(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let previous = sign_in(&pool, "fern-id", "fern@example.com").await;
+
+    let mut request = sign_in_request(RIGHT_CODE, "same-origin");
+    let cookie = format!("__Host-session={previous}").parse().unwrap();
+    request.headers_mut().insert(COOKIE, cookie);
+    send(&pool, &neon, request).await;
+
+    assert_eq!(email_shown(&pool, &previous).await, None);
+}
+
+#[sqlx::test]
 async fn other_website_cannot_sign_in(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
@@ -277,6 +290,19 @@ async fn refusal_reason_cannot_put_private_details_or_fake_lines_in_log(pool: Pg
 
     assert_problem_logged_safely(&log);
     assert!(!log.lines().any(|line| line.starts_with("fake line")));
+}
+
+#[sqlx::test]
+async fn unreachable_auth_provider_keeps_its_address_out_of_log(pool: PgPool) {
+    let neon = PretendNeon::unreachable();
+
+    for log in [
+        log_after_asking_for_code(&pool, &neon).await,
+        log_after_signing_in(&pool, &neon).await,
+    ] {
+        assert!(log.contains("sign-in code"), "no problem was logged: {log}");
+        assert!(!log.contains("localhost"), "{log}");
+    }
 }
 
 async fn sign_in_with_code(pool: &PgPool, neon: &PretendNeon, code: &str) -> Response {

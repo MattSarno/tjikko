@@ -9,7 +9,10 @@ use axum::{
     },
     response::Response,
 };
-use sqlx::PgPool;
+use sqlx::{
+    PgPool,
+    postgres::{PgConnectOptions, PgPoolOptions},
+};
 use tower::ServiceExt;
 
 use crate::pretend_neon::{PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE};
@@ -218,6 +221,43 @@ async fn simultaneous_requests_send_one_code(pool: PgPool) {
     );
 
     assert_eq!(neon.emailed(), ["fern@example.com"]);
+}
+
+#[sqlx::test]
+async fn refused_request_does_not_wait_for_others(
+    pool_options: PgPoolOptions,
+    connect_options: PgConnectOptions,
+) {
+    let gives_up_waiting = connect_options.options([("lock_timeout", "1s")]);
+    let pool = pool_options.connect_with(gives_up_waiting).await.unwrap();
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+    ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+
+    let mut someone_else = pool.begin().await.unwrap();
+    sqlx::query("LOCK TABLE sign_in_attempts IN SHARE ROW EXCLUSIVE MODE")
+        .execute(&mut *someone_else)
+        .await
+        .unwrap();
+    let refused = ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+
+    assert_must_wait(&refused, MINUTE);
+}
+
+#[sqlx::test]
+async fn past_sign_in_does_not_show_in_limit(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+    try_code(&app, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    let_time_pass(&pool, 5 * HOUR).await;
+
+    for _ in 1..=20 {
+        let response = try_code(&app, "fern@example.com", WRONG_CODE, "198.51.100.1").await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    let next = try_code(&app, "fern@example.com", WRONG_CODE, "198.51.100.1").await;
+    assert_must_wait(&next, DAY);
 }
 
 #[sqlx::test]
