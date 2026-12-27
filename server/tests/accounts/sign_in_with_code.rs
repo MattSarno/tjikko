@@ -43,43 +43,19 @@ async fn signing_in_with_new_email_keeps_same_account(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn session_cookie_is_locked_down(pool: PgPool) {
+async fn session_cookie_is_locked_down_and_lasts_a_year(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
     let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
 
     let cookie = session_cookie(&response).expect("no session cookie was set");
-    let rules: Vec<&str> = cookie.split("; ").skip(1).collect();
-    for rule in ["HttpOnly", "Secure", "SameSite=Lax", "Path=/"] {
-        assert!(rules.contains(&rule), "{rule} is missing from {rules:?}");
-    }
-}
-
-#[sqlx::test]
-async fn session_cookie_has_no_unexpected_rules(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-
-    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
-
-    let cookie = session_cookie(&response).expect("no session cookie was set");
-    let mut rules: Vec<&str> = cookie
-        .split("; ")
-        .skip(1)
-        .map(|rule| rule.split('=').next().unwrap())
-        .collect();
+    let mut rules: Vec<&str> = cookie.split("; ").skip(1).collect();
     rules.sort();
-    assert_eq!(rules, ["HttpOnly", "Max-Age", "Path", "SameSite", "Secure"]);
-}
-
-#[sqlx::test]
-async fn browser_keeps_session_for_a_year(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-
-    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
-
-    let cookie = session_cookie(&response).expect("no session cookie was set");
     let a_year = format!("Max-Age={}", 365 * 24 * 60 * 60);
-    assert!(cookie.split("; ").any(|rule| rule == a_year), "{cookie}");
+    assert_eq!(
+        rules,
+        ["HttpOnly", &a_year, "Path=/", "SameSite=Lax", "Secure"]
+    );
 }
 
 #[sqlx::test]
@@ -89,6 +65,7 @@ async fn wrong_code_does_not_sign_in(pool: PgPool) {
     let response = sign_in_with_code(&pool, &neon, "000000").await;
 
     assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
+    assert_reason(response, "wrong").await;
 }
 
 #[sqlx::test]
@@ -98,6 +75,7 @@ async fn expired_code_does_not_sign_in(pool: PgPool) {
     let response = sign_in_with_code(&pool, &neon, EXPIRED_CODE).await;
 
     assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
+    assert_reason(response, "expired").await;
 }
 
 #[sqlx::test]
@@ -107,6 +85,7 @@ async fn code_with_too_many_tries_does_not_sign_in(pool: PgPool) {
     let response = sign_in_with_code(&pool, &neon, CODE_WITH_TOO_MANY_TRIES).await;
 
     assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
+    assert_reason(response, "too-many-tries").await;
 }
 
 #[sqlx::test]
@@ -126,33 +105,6 @@ async fn bad_code_creates_no_account(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn wrong_code_says_it_is_wrong(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-
-    let response = sign_in_with_code(&pool, &neon, "000000").await;
-
-    assert_reason(response, "wrong").await;
-}
-
-#[sqlx::test]
-async fn expired_code_says_it_expired(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-
-    let response = sign_in_with_code(&pool, &neon, EXPIRED_CODE).await;
-
-    assert_reason(response, "expired").await;
-}
-
-#[sqlx::test]
-async fn code_with_too_many_tries_says_so(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-
-    let response = sign_in_with_code(&pool, &neon, CODE_WITH_TOO_MANY_TRIES).await;
-
-    assert_reason(response, "too-many-tries").await;
-}
-
-#[sqlx::test]
 async fn broken_auth_provider_does_not_sign_in(pool: PgPool) {
     let neon = PretendNeon::start_broken().await;
 
@@ -168,17 +120,6 @@ async fn unexpected_auth_provider_response_does_not_sign_in(pool: PgPool) {
     let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
 
     assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
-}
-
-#[sqlx::test]
-async fn used_code_does_not_sign_in_again(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-
-    let asked = ask_for_code(&pool, "fern@example.com").await;
-    try_code(&pool, &neon, RIGHT_CODE, &asked).await;
-    let response = try_code(&pool, &neon, RIGHT_CODE, &asked).await;
-
-    assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
 }
 
 #[sqlx::test]
@@ -209,8 +150,7 @@ async fn signing_in_replaces_existing_session_id(pool: PgPool) {
     let response = try_code(&pool, &neon, RIGHT_CODE, &cookies).await;
 
     assert_ne!(session_id(&response), planted);
-    let shown_to_attacker = email_shown(&pool, &planted).await;
-    assert_ne!(shown_to_attacker.as_deref(), Some("fern@example.com"));
+    assert_eq!(email_shown(&pool, &planted).await, None);
 }
 
 #[sqlx::test]

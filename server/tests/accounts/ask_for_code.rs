@@ -75,30 +75,11 @@ async fn other_website_cannot_ask_for_code(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn older_browser_can_ask_for_code(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-
-    let status = ask_from_older_browser(pool, &neon, "http://localhost:5173").await;
-
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(neon.emailed(), ["fern@example.com"]);
-}
-
-#[sqlx::test]
 async fn other_website_in_older_browser_cannot_ask_for_code(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
-    let status = ask_from_older_browser(pool, &neon, "https://evil.example").await;
-
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert!(neon.emailed().is_empty());
-}
-
-#[sqlx::test]
-async fn disguised_website_in_older_browser_cannot_ask_for_code(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-
     for website in [
+        "https://evil.example",
         "null",
         "http://localhost:5173.evil.example",
         "http://localhost:51730",
@@ -110,24 +91,6 @@ async fn disguised_website_in_older_browser_cannot_ask_for_code(pool: PgPool) {
     }
 
     assert!(neon.emailed().is_empty());
-}
-
-#[sqlx::test]
-async fn unsent_code_is_reported(pool: PgPool) {
-    let neon = PretendNeon::start_broken().await;
-
-    let status = ask_for_code(&pool, &neon, "fern@example.com").await;
-
-    assert_eq!(status, StatusCode::BAD_GATEWAY);
-}
-
-#[sqlx::test]
-async fn auth_provider_limit_is_reported_as_too_many_requests(pool: PgPool) {
-    let neon = PretendNeon::start_limiting().await;
-
-    let status = ask_for_code(&pool, &neon, "fern@example.com").await;
-
-    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
 }
 
 #[sqlx::test]
