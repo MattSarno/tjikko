@@ -7,7 +7,7 @@ We looked at:
 - **A link in an email:** it often opens in a different browser from the one you are signing in on.
 - **Passkeys or Google:** good ways to sign in, but they can be added next to codes later.
 - **Separate pages to sign up and sign in:** people who forget which email they used still end up with two accounts, and the pages would reveal which emails have one.
-- **A code in an email:** it works in whichever browser you type it into, and stays useful as the fallback for anything we add later.
+- **A code in an email:** you can read it on any device and type it into the browser you are signing in on, and it stays useful as the fallback for anything we add later.
 
 We send a code, and there are no passwords. Signing up and signing in are the same step: enter your email, then the code. A new email creates an account, and the page never reveals which emails already have one.
 
