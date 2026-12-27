@@ -282,6 +282,21 @@ async fn guess_from_another_browser_is_refused_before_auth_provider(pool: PgPool
 }
 
 #[sqlx::test]
+async fn code_stops_working_after_fifteen_minutes(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let browser = ask_for_code(&pool, "fern@example.com").await;
+    sqlx::query("UPDATE code_requests SET asked_at = asked_at - interval '15 minutes'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let response = try_code(&pool, &neon, RIGHT_CODE, &browser).await;
+
+    assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
+    assert_reason(response, "expired").await;
+}
+
+#[sqlx::test]
 async fn malformed_code_is_refused_before_auth_provider(pool: PgPool) {
     let broken = PretendNeon::start_broken().await;
 
