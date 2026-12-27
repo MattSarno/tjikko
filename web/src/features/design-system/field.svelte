@@ -24,6 +24,7 @@
   const inputId = $props.id();
   const messageId = `${inputId}-message`;
   const message = $derived(error || success || hint);
+  const tone = $derived(error ? "error" : success ? "success" : "hint");
 
   export function select() {
     input.focus();
@@ -42,8 +43,8 @@
     aria-describedby={message ? messageId : undefined}
   />
   {#if message}
-    <p id={messageId} class:error class:success={success && !error}>
-      {#if success && !error}
+    <p id={messageId} class={tone}>
+      {#if tone === "success"}
         <Check size="1em" aria-hidden="true" />
       {/if}
       {message}
@@ -78,8 +79,11 @@
 
   p {
     margin: 0;
-    color: var(--muted-text);
     font-size: var(--small-font-size);
+  }
+
+  .hint {
+    color: var(--muted-text);
   }
 
   .success {

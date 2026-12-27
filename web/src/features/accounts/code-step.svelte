@@ -2,16 +2,18 @@
   import { Alert, Button, Field } from "../design-system";
   import Countdown from "./countdown.svelte";
   import LimitAlert from "./limit-alert.svelte";
-  import { signIn, type BadCodeReason, type SignIn } from "./sign-in";
-  import { sendCode, type SendCode, type SentCode } from "./sign-in-codes";
+  import { signIn, type BadCodeReason } from "./sign-in";
+  import { sendCode, type SentCode } from "./sign-in-codes";
 
   type Progress =
     | { status: "ready" }
     | { status: "checking" }
+    | { status: "checking-limited"; retryAt: number | null }
+    | { status: "checking-failed" }
     | { status: "sending" }
-    | { status: "sent-again" }
-    | { status: "not-checked"; problem: Exclude<SignIn, { status: "signed-in" | "bad-code" }> }
-    | { status: "not-sent"; problem: Exclude<SendCode, SentCode> };
+    | { status: "sending-limited" }
+    | { status: "sending-failed" }
+    | { status: "sent-again" };
 
   type Props = {
     email: string;
@@ -34,10 +36,11 @@
   let badCode = $state<BadCodeReason | null>(null);
   let progress = $state<Progress>({ status: "ready" });
 
-  let codeLength = $derived(sentCode.codeLength);
   let nextCodeAt = $derived(sentCode.retryAt);
-  let isBusy = $derived(progress.status === "checking" || progress.status === "sending");
-  let needsNewCode = $derived(badCode !== null && badCode !== "wrong");
+
+  const codeLength = $derived(sentCode.codeLength);
+  const isBusy = $derived(progress.status === "checking" || progress.status === "sending");
+  const needsNewCode = $derived(badCode === "expired" || badCode === "too-many-tries");
 
   function enterCode(typed: string) {
     const previousCode = code;
@@ -59,8 +62,10 @@
       badCode = result.reason;
       progress = { status: "ready" };
       field.select();
+    } else if (result.status === "limited") {
+      progress = { status: "checking-limited", retryAt: result.retryAt };
     } else {
-      progress = { status: "not-checked", problem: result };
+      progress = { status: "checking-failed" };
     }
   }
 
@@ -75,10 +80,17 @@
       progress = { status: "sent-again" };
       onsent(result);
       field.select();
+    } else if (result.status === "too-many-codes") {
+      progress = { status: "sending-limited" };
+      nextCodeAt = result.retryAt;
     } else {
-      progress = { status: "not-sent", problem: result };
-      if (result.status === "too-many-codes") nextCodeAt = result.retryAt;
+      progress = { status: "sending-failed" };
     }
+  }
+
+  function allowNewCode() {
+    nextCodeAt = null;
+    if (progress.status === "sending-limited") progress = { status: "ready" };
   }
 
   function submit(event: SubmitEvent) {
@@ -108,25 +120,16 @@
     error={badCode === null ? undefined : BAD_CODE_MESSAGES[badCode]}
     bind:value={() => code, enterCode}
   />
-  {#if progress.status === "not-checked"}
-    {#if progress.problem.status === "limited"}
-      <LimitAlert
-        retryAt={progress.problem.retryAt}
-        onfinished={() => (progress = { status: "ready" })}
-      >
-        Too many tries.
-      </LimitAlert>
-    {:else}
-      <Alert>We couldn't check your code. Please try again.</Alert>
-    {/if}
-  {:else if progress.status === "not-sent"}
-    <Alert>
-      {#if progress.problem.status === "too-many-codes"}
-        Too many codes requested. Please wait and try again.
-      {:else}
-        We couldn't send a new code. Please try again.
-      {/if}
-    </Alert>
+  {#if progress.status === "checking-limited"}
+    <LimitAlert retryAt={progress.retryAt} onfinished={() => (progress = { status: "ready" })}>
+      Too many tries.
+    </LimitAlert>
+  {:else if progress.status === "checking-failed"}
+    <Alert>We couldn't check your code. Please try again.</Alert>
+  {:else if progress.status === "sending-limited"}
+    <Alert>Too many codes requested. Please wait and try again.</Alert>
+  {:else if progress.status === "sending-failed"}
+    <Alert>We couldn't send a new code. Please try again.</Alert>
   {/if}
   {#if !needsNewCode}
     <Button type="submit" disabled={isBusy}>
@@ -143,7 +146,7 @@
     {#if progress.status === "sending"}
       Sending…
     {:else if nextCodeAt !== null}
-      Send a new code in <Countdown until={nextCodeAt} onfinished={() => (nextCodeAt = null)} />
+      Send a new code in <Countdown until={nextCodeAt} onfinished={allowNewCode} />
     {:else}
       Send a new code
     {/if}
