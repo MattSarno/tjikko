@@ -24,7 +24,7 @@ pub async fn send(pool: &PgPool, neon: &PretendNeon, request: Request<Body>) -> 
 
 pub async fn sign_in(pool: &PgPool, auth_provider_id: &str, email: &str) -> String {
     let session_id = start_session(pool, auth_provider_id, email).await.unwrap();
-    session_id.as_str().to_string()
+    session_id.to_cookie().value().to_string()
 }
 
 pub async fn ask_for_code(pool: &PgPool, email: &str) -> String {
