@@ -9,7 +9,7 @@ What matters most is that it is simple. When two options conflict, pick the one 
 
 ## Working in Tjikko
 
-Check the server, from `server/`:
+Check the server, from `server/`, with `DATABASE_URL` set as in `docs/development.md`:
 
     cargo fmt --check
     cargo clippy --all-targets -- -D warnings

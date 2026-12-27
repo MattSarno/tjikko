@@ -1,10 +1,31 @@
-use axum::{Router, routing::get};
+pub mod features;
 
-/// Builds the application router.
-pub fn app() -> Router {
-    Router::new()
+use axum::{
+    Router,
+    middleware::{from_fn_with_state, map_response},
+    routing::get,
+};
+use sqlx::PgPool;
+
+use features::{
+    accounts, csrf_protection::refuse_other_websites, response_storage::never_store,
+    sign_in_codes::SignInCodes,
+};
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "this is where features register their routes"
+)]
+pub fn app(pool: PgPool, application_url: String, neon_url: String) -> Router {
+    let router = Router::new()
         .route("/health", get(health))
-        .route("/api/version", get(version))
+        .route("/api/version", get(version));
+
+    let codes = SignInCodes::new(application_url.clone(), neon_url);
+    accounts::register_routes(router, pool.clone(), codes)
+        .layer(from_fn_with_state(application_url, refuse_other_websites))
+        .layer(map_response(never_store))
+        .with_state(pool)
 }
 
 async fn health() -> &'static str {

@@ -1,0 +1,41 @@
+use axum::{Json, extract::State, http::StatusCode};
+use axum_extra::extract::CookieJar;
+use serde::Deserialize;
+use sqlx::PgPool;
+
+use super::{possible_email::is_possible_email, start_session};
+use crate::features::sign_in_codes::{SignInCodes, is_possible_code};
+
+#[derive(Deserialize)]
+pub struct SignInRequest {
+    email: String,
+    code: String,
+}
+
+pub async fn sign_in(
+    State((pool, codes)): State<(PgPool, SignInCodes)>,
+    Json(request): Json<SignInRequest>,
+) -> Result<(StatusCode, CookieJar), StatusCode> {
+    if !is_possible_email(&request.email) || !is_possible_code(&request.code) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+
+    let user = codes
+        .verify(&request.email, &request.code)
+        .await
+        .map_err(|message| {
+            eprintln!("{message}");
+            StatusCode::BAD_GATEWAY
+        })?
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+
+    let session_id = start_session(&pool, &user.auth_provider_id, &user.email)
+        .await
+        .map_err(|error| {
+            eprintln!("Could not start a session.\n{error}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+
+    let cookies = CookieJar::new().add(session_id.to_cookie());
+    Ok((StatusCode::NO_CONTENT, cookies))
+}

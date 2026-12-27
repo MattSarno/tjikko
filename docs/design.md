@@ -6,11 +6,17 @@ Tjikko is a web app with two parts: a server that owns the data and the logic, a
 
 | Part | Built with |
 |---|---|
-| Server | Rust, Axum |
+| Server | Rust, Axum, sqlx |
+| Database | Postgres |
 | Web app | Svelte, TypeScript, Vite |
 
 ## How they fit together
 
 - The web app is static files. It gets everything else from the server's API.
-- API routes live under `/api`. The health check is at `/health`.
+- The server updates the database tables itself when it starts, so there is no separate step to run.
 - In development, Vite serves the web app and passes `/api` through to the server, so the browser only ever sees one address.
+
+## Accounts
+
+- People sign in with a code sent to their email ([why](adr/0001-emailed-codes.md)).
+- Neon only sends and checks the codes. Tjikko keeps its own users and sessions ([why](adr/0002-backend-for-frontend.md)).

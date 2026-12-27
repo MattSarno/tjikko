@@ -12,6 +12,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "devDependencies": {
+    "@lucide/svelte": "1.94.0",
     "@sveltejs/vite-plugin-svelte": "7.3.1",
     "oxlint": "1.89.0",
     "svelte": "5.57.3",
