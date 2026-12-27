@@ -14,7 +14,6 @@ mod sign_in_attempts;
 mod sign_in_limits;
 mod sign_out;
 mod start_session;
-mod visitor;
 
 use ask_for_code::ask_for_code;
 use end_session::end_session;

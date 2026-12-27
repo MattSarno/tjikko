@@ -4,10 +4,8 @@ use axum::{
 };
 use sqlx::PgPool;
 
-use super::{
-    sign_in_attempts::{Attempt, save_unless_limited},
-    visitor::Visitor,
-};
+use super::sign_in_attempts::{Attempt, save_unless_limited};
+use crate::features::request_limits::Visitor;
 
 pub const LONGEST_LIMIT: f64 = DAY;
 

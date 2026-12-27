@@ -1,9 +1,7 @@
 use sqlx::{PgPool, PgTransaction};
 
-use super::{
-    sign_in_limits::{Action, CountedBy, LONGEST_LIMIT, Limit},
-    visitor::Visitor,
-};
+use super::sign_in_limits::{Action, CountedBy, LONGEST_LIMIT, Limit};
+use crate::features::request_limits::Visitor;
 
 const REUSE_QUERY_PLAN: bool = false;
 
