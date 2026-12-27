@@ -1,32 +1,24 @@
 <script lang="ts">
   import { readableDate } from "./calendar";
   import type { Garden } from "./garden";
-  import PacketEdge from "./packet-edge.svelte";
+  import MonthSquares from "./month-squares.svelte";
+  import PacketBack from "./packet-back.svelte";
 
   let { garden }: { garden: Garden } = $props();
 
   const [firstSeason] = $derived(garden.seasons);
 </script>
 
-<PacketEdge>
-  <div>
-    <h2>{garden.name}</h2>
-    <p>
-      <strong>First season</strong><br />
-      {readableDate(firstSeason.start)} to {readableDate(firstSeason.end)}
-    </p>
-  </div>
-</PacketEdge>
+<PacketBack>
+  <h2>{garden.name}</h2>
+  <MonthSquares {...garden.growingSeason} />
+  <p>
+    <strong>First season</strong><br />
+    {readableDate(firstSeason.start)} to {readableDate(firstSeason.end)}
+  </p>
+</PacketBack>
 
 <style>
-  div {
-    display: flex;
-    flex-direction: column;
-    gap: var(--small-space);
-    padding: var(--medium-space);
-    background: var(--surface);
-  }
-
   h2,
   p {
     margin: 0;

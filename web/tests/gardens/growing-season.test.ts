@@ -9,11 +9,11 @@ afterEach(() => {
 });
 
 test("day picked for one end is not offered for the other", () => {
-  const otherEnd = "05-15";
+  const otherDate = "05-15";
 
-  expect(pickableDays(MAY, otherEnd)).not.toContain(15);
-  expect(pickableDays(MAY, otherEnd)).toContain(14);
-  expect(pickableDays(JUNE, otherEnd)).toContain(15);
+  expect(pickableDays(MAY, otherDate)).not.toContain(15);
+  expect(pickableDays(MAY, otherDate)).toContain(14);
+  expect(pickableDays(JUNE, otherDate)).toContain(15);
 });
 
 test("season dates are the same in every time zone", async () => {

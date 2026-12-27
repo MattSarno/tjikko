@@ -1,0 +1,122 @@
+<script lang="ts">
+  import { Alert, Button, Field } from "../design-system";
+  import { createGarden, type CreateGardenResult, type GardenProblem } from "./create-garden";
+  import type { Garden } from "./garden";
+  import MonthSquares from "./month-squares.svelte";
+  import PacketBack from "./packet-back.svelte";
+  import SeasonDate from "./season-date.svelte";
+
+  type Failure = Exclude<CreateGardenResult, { status: "created" }>;
+  type Progress = { status: "ready" } | { status: "saving" } | Failure;
+  type Props = { oncreated: (garden: Garden) => void; oncancel: () => void };
+
+  const LONGEST_NAME = 80;
+
+  const PROBLEM_MESSAGES: Record<GardenProblem, string> = {
+    "name-missing": "Give your garden a name.",
+    "name-too-long": `Keep the name to ${LONGEST_NAME} characters.`,
+    "name-has-control-characters": "The name has characters we can't use. Try typing it again.",
+    "start-not-allowed": "Pick a different day for your season to start.",
+    "end-not-allowed": "Pick a different day for your season to end.",
+    "dates-are-the-same": "Your season can't start and end on the same day.",
+    "today-not-allowed": "Your device's date looks wrong. Fix it and try again.",
+  };
+
+  let { oncreated, oncancel }: Props = $props();
+
+  let name = $state("");
+  let start = $state<string | null>(null);
+  let end = $state<string | null>(null);
+  let progress = $state<Progress>({ status: "ready" });
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault();
+    if (start === null || end === null) return;
+
+    progress = { status: "saving" };
+    const result = await createGarden({ name, growingSeason: { start, end } }, new Date());
+
+    if (result.status === "created") {
+      oncreated(result.garden);
+    } else {
+      progress = result;
+    }
+  }
+
+  function failureMessage(failure: Failure): string {
+    switch (failure.status) {
+      case "refused":
+        return PROBLEM_MESSAGES[failure.problem];
+      case "limited":
+        return "That's a lot of tries. Wait a minute, then try again.";
+      case "not-saved":
+        return "Your browser is blocking Tjikko from saving your garden. Allow it, then try again.";
+      case "unavailable":
+        return "We couldn't save your garden. Check your connection and try again.";
+    }
+  }
+</script>
+
+<PacketBack>
+  <form onsubmit={submit}>
+    <Field
+      label="Garden name"
+      placeholder="Backyard"
+      autocomplete="off"
+      maxlength={LONGEST_NAME}
+      required
+      bind:value={name}
+    />
+    <fieldset>
+      <legend>Growing season</legend>
+      <MonthSquares {start} {end} />
+      <SeasonDate label="From" otherDate={end} bind:value={start} />
+      <SeasonDate label="To" otherDate={start} bind:value={end} />
+      {#if progress.status === "ready" || progress.status === "saving"}
+        <p>Usually your last spring frost to first fall frost.</p>
+      {:else}
+        <Alert>{failureMessage(progress)}</Alert>
+      {/if}
+    </fieldset>
+    <div class="actions">
+      <Button type="button" variant="quiet" onclick={oncancel}>Cancel</Button>
+      <Button type="submit" disabled={progress.status === "saving"}>
+        {progress.status === "saving" ? "Saving…" : "Save garden"}
+      </Button>
+    </div>
+  </form>
+</PacketBack>
+
+<style>
+  form {
+    flex: 1;
+    display: grid;
+    gap: var(--medium-space);
+    align-content: space-between;
+  }
+
+  fieldset {
+    display: grid;
+    gap: var(--small-space);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    padding: 0;
+    font-weight: var(--bold);
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted-text);
+    font-size: var(--small-font-size);
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--small-space);
+  }
+</style>
