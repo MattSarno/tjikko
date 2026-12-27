@@ -1,7 +1,7 @@
 use sqlx::{PgPool, PgTransaction};
 
 use super::{
-    sign_in_limits::{ASK_FOR_CODE, Action, CountedBy, LONGEST_LIMIT, Limit},
+    sign_in_limits::{Action, CountedBy, LONGEST_LIMIT, Limit},
     visitor::Visitor,
 };
 
@@ -106,12 +106,11 @@ async fn wait_for(
     visitor: &Visitor,
 ) -> Result<Option<f64>, sqlx::Error> {
     let (only_email, only_visitor, only_neighborhood) = match limit.counted_by {
-        CountedBy::Email | CountedBy::Code => (Some(email), None, None),
+        CountedBy::Email => (Some(email), None, None),
         CountedBy::Visitor => (None, Some(&visitor.home), None),
         CountedBy::Neighborhood => (None, None, Some(&visitor.neighborhood)),
         CountedBy::Everyone => (None, None, None),
     };
-    let only_since_asking = matches!(limit.counted_by, CountedBy::Code);
 
     let age_of_oldest_counted: Option<f64> = sqlx::query_scalar(
         "SELECT extract(epoch FROM now() - made_at)::float8
@@ -120,19 +119,14 @@ async fn wait_for(
            AND ($2::text IS NULL OR email = $2)
            AND ($3::text IS NULL OR visitor = $3)
            AND ($4::text IS NULL OR neighborhood = $4)
-           AND (NOT $5 OR made_at >= (
-               SELECT max(made_at) FROM sign_in_attempts WHERE action = $6 AND email = $2
-           ))
          ORDER BY made_at DESC
-         OFFSET $7
+         OFFSET $5
          LIMIT 1",
     )
     .bind(action.name)
     .bind(only_email)
     .bind(only_visitor)
     .bind(only_neighborhood)
-    .bind(only_since_asking)
-    .bind(ASK_FOR_CODE.name)
     .bind(limit.attempts - 1)
     .persistent(REUSE_QUERY_PLAN)
     .fetch_optional(&mut **transaction)

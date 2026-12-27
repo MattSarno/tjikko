@@ -11,7 +11,7 @@ use super::{
 
 pub const LONGEST_LIMIT: f64 = DAY;
 
-pub const ASK_FOR_CODE: Action = Action {
+const ASK_FOR_CODE: Action = Action {
     name: "ask for code",
     limits: &[
         Limit::new(CountedBy::Email, 1, MINUTE),
@@ -24,10 +24,7 @@ pub const ASK_FOR_CODE: Action = Action {
 
 const TRY_CODE: Action = Action {
     name: "try code",
-    limits: &[
-        Limit::new(CountedBy::Code, 20, DAY),
-        Limit::new(CountedBy::Visitor, 30, HOUR),
-    ],
+    limits: &[Limit::new(CountedBy::Visitor, 30, HOUR)],
 };
 
 const DAY: f64 = 24.0 * HOUR;
@@ -38,7 +35,6 @@ pub type RetryAfter = [(HeaderName, String); 1];
 
 pub enum CountedBy {
     Email,
-    Code,
     Visitor,
     Neighborhood,
     Everyone,
