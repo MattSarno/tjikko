@@ -33,7 +33,7 @@ pub async fn ask_for_code(
 
     match codes.send(&request.email).await {
         CodeDelivery::Sent { code_length } => Ok((retry_after, Json(SentCode { code_length }))),
-        CodeDelivery::LimitReached => Err(StatusCode::TOO_MANY_REQUESTS.into()),
-        CodeDelivery::Unavailable => Err(StatusCode::BAD_GATEWAY.into()),
+        CodeDelivery::LimitReached => Err((StatusCode::TOO_MANY_REQUESTS, retry_after, ()).into()),
+        CodeDelivery::Unavailable => Err((StatusCode::BAD_GATEWAY, retry_after, ()).into()),
     }
 }

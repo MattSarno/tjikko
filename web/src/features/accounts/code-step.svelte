@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Alert, Button, Field } from "../design-system";
   import Countdown from "./countdown.svelte";
-  import LimitAlert from "./limit-alert.svelte";
+  import RetryAlert from "./retry-alert.svelte";
   import { signIn, type BadCodeReason } from "./sign-in";
   import { sendCode, type SentCode } from "./sign-in-codes";
 
@@ -85,6 +85,7 @@
       nextCodeAt = result.retryAt;
     } else {
       progress = { status: "sending-failed" };
+      nextCodeAt = result.retryAt;
     }
   }
 
@@ -121,15 +122,19 @@
     bind:value={() => code, enterCode}
   />
   {#if progress.status === "checking-limited"}
-    <LimitAlert retryAt={progress.retryAt} onfinished={() => (progress = { status: "ready" })}>
+    <RetryAlert retryAt={progress.retryAt} onfinished={() => (progress = { status: "ready" })}>
       Too many tries.
-    </LimitAlert>
+    </RetryAlert>
   {:else if progress.status === "checking-failed"}
     <Alert>We couldn't check your code. Please try again.</Alert>
   {:else if progress.status === "sending-limited"}
     <Alert>Too many codes requested. Please wait and try again.</Alert>
   {:else if progress.status === "sending-failed"}
-    <Alert>We couldn't send a new code. Please try again.</Alert>
+    <Alert>
+      We couldn't send a new code. {nextCodeAt === null
+        ? "Please try again."
+        : "Please wait and try again."}
+    </Alert>
   {/if}
   {#if !needsNewCode}
     <Button type="submit" disabled={isBusy}>

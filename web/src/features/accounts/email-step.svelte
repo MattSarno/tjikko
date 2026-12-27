@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Alert, Button, Field } from "../design-system";
-  import LimitAlert from "./limit-alert.svelte";
+  import { Button, Field } from "../design-system";
+  import RetryAlert from "./retry-alert.svelte";
   import { sendCode, type SendCode, type SentCode } from "./sign-in-codes";
 
   type Progress =
@@ -39,11 +39,13 @@
     bind:value={email}
   />
   {#if progress.status === "too-many-codes"}
-    <LimitAlert retryAt={progress.retryAt} onfinished={() => (progress = { status: "ready" })}>
+    <RetryAlert retryAt={progress.retryAt} onfinished={() => (progress = { status: "ready" })}>
       Too many codes requested.
-    </LimitAlert>
+    </RetryAlert>
   {:else if progress.status === "unavailable"}
-    <Alert>We couldn't send your code. Please try again.</Alert>
+    <RetryAlert retryAt={progress.retryAt} onfinished={() => (progress = { status: "ready" })}>
+      We couldn't send your code.
+    </RetryAlert>
   {/if}
   <Button type="submit" disabled={progress.status === "sending"}>
     {progress.status === "sending" ? "Sending…" : "Send code"}
