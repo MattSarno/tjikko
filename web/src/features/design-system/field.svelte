@@ -1,18 +1,34 @@
 <script lang="ts">
+  import Check from "@lucide/svelte/icons/check";
   import type { HTMLInputAttributes } from "svelte/elements";
 
   type Props = Omit<HTMLInputAttributes, "type"> & {
     type?: "text" | "email";
     label: string;
     hint?: string;
+    success?: string;
     error?: string;
   };
 
-  let { label, hint, error, value = $bindable(""), ...inputAttributes }: Props = $props();
+  let {
+    label,
+    hint,
+    success,
+    error,
+    value = $bindable(""),
+    ...inputAttributes
+  }: Props = $props();
+
+  let input: HTMLInputElement;
 
   const inputId = $props.id();
   const messageId = `${inputId}-message`;
-  const message = $derived(error || hint);
+  const message = $derived(error || success || hint);
+
+  export function select() {
+    input.focus();
+    input.select();
+  }
 </script>
 
 <div class="field">
@@ -20,12 +36,18 @@
   <input
     {...inputAttributes}
     id={inputId}
+    bind:this={input}
     bind:value
     aria-invalid={error ? "true" : undefined}
     aria-describedby={message ? messageId : undefined}
   />
   {#if message}
-    <p id={messageId} class:error>{message}</p>
+    <p id={messageId} class:error class:success={success && !error}>
+      {#if success && !error}
+        <Check size="1em" aria-hidden="true" />
+      {/if}
+      {message}
+    </p>
   {/if}
 </div>
 
@@ -58,6 +80,13 @@
     margin: 0;
     color: var(--muted-text);
     font-size: var(--small-font-size);
+  }
+
+  .success {
+    display: flex;
+    align-items: center;
+    gap: var(--small-space);
+    color: var(--accent);
   }
 
   .error {

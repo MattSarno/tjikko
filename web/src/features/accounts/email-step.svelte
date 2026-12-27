@@ -1,16 +1,17 @@
 <script lang="ts">
   import { Alert, Button, Field } from "../design-system";
   import LimitAlert from "./limit-alert.svelte";
-  import { sendCode, type SentCode } from "./sign-in-codes";
+  import { sendCode, type SendCode, type SentCode } from "./sign-in-codes";
 
   type Progress =
     | { status: "ready" }
     | { status: "sending" }
-    | Exclude<SentCode, { status: "sent" }>;
+    | Exclude<SendCode, SentCode>;
 
-  let { onsent }: { onsent: (email: string, codeLength: number) => void } = $props();
+  type Props = { email: string; onsent: (code: SentCode) => void };
 
-  let email = $state("");
+  let { email = $bindable(), onsent }: Props = $props();
+
   let progress = $state<Progress>({ status: "ready" });
 
   async function submit(event: SubmitEvent) {
@@ -20,7 +21,7 @@
     const code = await sendCode(email);
 
     if (code.status === "sent") {
-      onsent(email, code.codeLength);
+      onsent(code);
     } else {
       progress = code;
     }

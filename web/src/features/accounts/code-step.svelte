@@ -1,42 +1,83 @@
 <script lang="ts">
   import { Alert, Button, Field } from "../design-system";
+  import Countdown from "./countdown.svelte";
   import LimitAlert from "./limit-alert.svelte";
-  import { signIn, type SignIn } from "./sign-in";
+  import { signIn, type BadCodeReason, type SignIn } from "./sign-in";
+  import { sendCode, type SendCode, type SentCode } from "./sign-in-codes";
 
   type Progress =
     | { status: "ready" }
     | { status: "checking" }
-    | Exclude<SignIn, { status: "signed-in" }>;
+    | { status: "sending" }
+    | { status: "sent-again" }
+    | { status: "not-checked"; problem: Exclude<SignIn, { status: "signed-in" | "bad-code" }> }
+    | { status: "not-sent"; problem: Exclude<SendCode, SentCode> };
 
   type Props = {
     email: string;
-    codeLength: number;
+    sentCode: SentCode;
+    onsent: (code: SentCode) => void;
     onsignedin: () => void;
     onchangeemail: () => void;
   };
 
-  let { email, codeLength, onsignedin, onchangeemail }: Props = $props();
+  const BAD_CODE_MESSAGES: Record<BadCodeReason, string> = {
+    "wrong": "That code doesn't match. Check the latest email and try again.",
+    "expired": "That code has expired. Send a new code to keep going.",
+    "too-many-tries": "Too many wrong tries for this code. Send a new code to keep going.",
+  };
 
+  let { email, sentCode, onsent, onsignedin, onchangeemail }: Props = $props();
+
+  let field: Field;
   let code = $state("");
+  let badCode = $state<BadCodeReason | null>(null);
   let progress = $state<Progress>({ status: "ready" });
 
+  let codeLength = $derived(sentCode.codeLength);
+  let nextCodeAt = $derived(sentCode.retryAt);
+  let isBusy = $derived(progress.status === "checking" || progress.status === "sending");
+  let needsNewCode = $derived(badCode !== null && badCode !== "wrong");
+
   function enterCode(typed: string) {
-    const wasIncomplete = code.length < codeLength;
+    const previousCode = code;
     code = typed.replace(/\D/g, "").slice(0, codeLength);
 
-    if (wasIncomplete && code.length === codeLength) checkCode();
+    if (code !== previousCode && code.length === codeLength) checkCode();
   }
 
   async function checkCode() {
-    if (progress.status === "checking") return;
+    if (isBusy || needsNewCode) return;
+    badCode = null;
     progress = { status: "checking" };
 
     const result = await signIn(email, code);
 
     if (result.status === "signed-in") {
       onsignedin();
+    } else if (result.status === "bad-code") {
+      badCode = result.reason;
+      progress = { status: "ready" };
+      field.select();
     } else {
-      progress = result;
+      progress = { status: "not-checked", problem: result };
+    }
+  }
+
+  async function sendNewCode() {
+    progress = { status: "sending" };
+
+    const result = await sendCode(email);
+
+    if (result.status === "sent") {
+      code = "";
+      badCode = null;
+      progress = { status: "sent-again" };
+      onsent(result);
+      field.select();
+    } else {
+      progress = { status: "not-sent", problem: result };
+      if (result.status === "too-many-codes") nextCodeAt = result.retryAt;
     }
   }
 
@@ -47,9 +88,12 @@
 </script>
 
 <h1>Check your email</h1>
-<p>We sent a {codeLength}-digit code to <strong>{email}</strong>.</p>
+<p>
+  We sent a {codeLength}-digit code to <strong>{email}</strong>. Keep this page open while you check.
+</p>
 <form onsubmit={submit}>
   <Field
+    bind:this={field}
     label="Code"
     inputmode="numeric"
     autocomplete="one-time-code"
@@ -57,21 +101,56 @@
     title={`Enter all ${codeLength} digits`}
     required
     autofocus
-    readonly={progress.status === "checking"}
-    error={progress.status === "bad-code" ? "That code didn't work. Check it and try again." : undefined}
+    readonly={isBusy || needsNewCode}
+    success={progress.status === "sent-again"
+      ? "New code sent. Please note, older codes won't work."
+      : undefined}
+    error={badCode === null ? undefined : BAD_CODE_MESSAGES[badCode]}
     bind:value={() => code, enterCode}
   />
-  {#if progress.status === "too-many-tries"}
-    <LimitAlert retryAt={progress.retryAt} onfinished={() => (progress = { status: "ready" })}>
-      Too many tries.
-    </LimitAlert>
-  {:else if progress.status === "unavailable"}
-    <Alert>We couldn't check your code. Please try again.</Alert>
+  {#if progress.status === "not-checked"}
+    {#if progress.problem.status === "limited"}
+      <LimitAlert
+        retryAt={progress.problem.retryAt}
+        onfinished={() => (progress = { status: "ready" })}
+      >
+        Too many tries.
+      </LimitAlert>
+    {:else}
+      <Alert>We couldn't check your code. Please try again.</Alert>
+    {/if}
+  {:else if progress.status === "not-sent"}
+    <Alert>
+      {#if progress.problem.status === "too-many-codes"}
+        Too many codes requested. Please wait and try again.
+      {:else}
+        We couldn't send a new code. Please try again.
+      {/if}
+    </Alert>
   {/if}
-  <Button type="submit" disabled={progress.status === "checking"}>
-    {progress.status === "checking" ? "Checking…" : "Sign in"}
+  {#if !needsNewCode}
+    <Button type="submit" disabled={isBusy}>
+      {progress.status === "checking" ? "Checking…" : "Sign in"}
+    </Button>
+  {/if}
+  <p class="hint">Didn't get it? Check your spam folder, or send a new code.</p>
+  <Button
+    type="button"
+    variant={needsNewCode ? "primary" : "quiet"}
+    disabled={isBusy || nextCodeAt !== null}
+    onclick={sendNewCode}
+  >
+    {#if progress.status === "sending"}
+      Sending…
+    {:else if nextCodeAt !== null}
+      Send a new code in <Countdown until={nextCodeAt} onfinished={() => (nextCodeAt = null)} />
+    {:else}
+      Send a new code
+    {/if}
   </Button>
-  <Button type="button" variant="quiet" onclick={onchangeemail}>Use a different email</Button>
+  <Button type="button" variant="quiet" disabled={isBusy} onclick={onchangeemail}>
+    Use a different email
+  </Button>
 </form>
 
 <style>
@@ -83,5 +162,10 @@
   form {
     display: grid;
     gap: var(--medium-space);
+  }
+
+  .hint {
+    color: var(--muted-text);
+    font-size: var(--small-font-size);
   }
 </style>

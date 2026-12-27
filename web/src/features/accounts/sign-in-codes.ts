@@ -3,12 +3,14 @@ import { retryTime } from "./retry-time";
 
 const SIGN_IN_CODES_ADDRESS = "/api/sign-in-codes";
 
-export type SentCode =
-  | { status: "sent"; codeLength: number }
+export type SentCode = { status: "sent"; codeLength: number; retryAt: number | null };
+
+export type SendCode =
+  | SentCode
   | { status: "too-many-codes"; retryAt: number | null }
   | { status: "unavailable" };
 
-export async function sendCode(email: string): Promise<SentCode> {
+export async function sendCode(email: string): Promise<SendCode> {
   const posted = await postJson(SIGN_IN_CODES_ADDRESS, { email });
 
   if (posted.status === "unavailable") return { status: "unavailable" };
@@ -21,7 +23,11 @@ export async function sendCode(email: string): Promise<SentCode> {
     const body: unknown = await posted.response.json();
     if (!hasCodeLength(body)) return { status: "unavailable" };
 
-    return { status: "sent", codeLength: body.codeLength };
+    return {
+      status: "sent",
+      codeLength: body.codeLength,
+      retryAt: retryTime(posted.response),
+    };
   } catch {
     return { status: "unavailable" };
   }
