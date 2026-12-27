@@ -5,7 +5,7 @@ use axum::{
     body::Body,
     http::{
         Request, StatusCode,
-        header::{CONTENT_TYPE, RETRY_AFTER},
+        header::{CONTENT_TYPE, COOKIE, RETRY_AFTER},
     },
     response::Response,
 };
@@ -15,7 +15,10 @@ use sqlx::{
 };
 use tower::ServiceExt;
 
-use crate::pretend_neon::{PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE};
+use crate::{
+    browser::cookie_to_send_back,
+    pretend_neon::{PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE},
+};
 
 const SECOND: Duration = Duration::from_secs(1);
 const MINUTE: Duration = Duration::from_secs(60);
@@ -248,15 +251,31 @@ async fn refused_request_does_not_wait_for_others(
 async fn past_sign_in_does_not_show_in_limit(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let app = app(&pool, &neon);
-    try_code(&app, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    let fern = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+    try_code(&app, &fern, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
     let_time_pass(&pool, 5 * HOUR).await;
 
+    let stranger = asked_browser(&app, "fern@example.com", "198.51.100.1").await;
     for _ in 1..=20 {
-        let response = try_code(&app, "fern@example.com", WRONG_CODE, "198.51.100.1").await;
+        let response = try_code(
+            &app,
+            &stranger,
+            "fern@example.com",
+            WRONG_CODE,
+            "198.51.100.1",
+        )
+        .await;
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
-    let next = try_code(&app, "fern@example.com", WRONG_CODE, "198.51.100.1").await;
+    let next = try_code(
+        &app,
+        &stranger,
+        "fern@example.com",
+        WRONG_CODE,
+        "198.51.100.1",
+    )
+    .await;
     assert_must_wait(&next, DAY);
 }
 
@@ -265,18 +284,33 @@ async fn email_gets_twenty_tries_a_day(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let app = app(&pool, &neon);
 
-    ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+    let browser = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
     for visitor in 1..=20 {
         let address = format!("192.0.2.{visitor}");
-        let response = try_code(&app, "fern@example.com", WRONG_CODE, &address).await;
+        let response = try_code(&app, &browser, "fern@example.com", WRONG_CODE, &address).await;
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
-    let right_code = try_code(&app, "fern@example.com", RIGHT_CODE, "198.51.100.1").await;
+    let right_code = try_code(
+        &app,
+        &browser,
+        "fern@example.com",
+        RIGHT_CODE,
+        "198.51.100.1",
+    )
+    .await;
     assert_must_wait(&right_code, DAY);
 
     let_time_pass(&pool, DAY).await;
-    let day_later = try_code(&app, "fern@example.com", RIGHT_CODE, "198.51.100.1").await;
+    let browser = asked_browser(&app, "fern@example.com", "198.51.100.1").await;
+    let day_later = try_code(
+        &app,
+        &browser,
+        "fern@example.com",
+        RIGHT_CODE,
+        "198.51.100.1",
+    )
+    .await;
     assert_eq!(day_later.status(), StatusCode::NO_CONTENT);
 }
 
@@ -287,15 +321,18 @@ async fn visitor_gets_thirty_tries_an_hour(pool: PgPool) {
 
     for person in 1..=30 {
         let email = format!("{person}@example.com");
-        let response = try_code(&app, &email, WRONG_CODE, "192.0.2.1").await;
+        let browser = asked_browser(&app, &email, &format!("198.51.100.{person}")).await;
+        let response = try_code(&app, &browser, &email, WRONG_CODE, "192.0.2.1").await;
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
-    let next = try_code(&app, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    let browser = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+    let next = try_code(&app, &browser, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
     assert_must_wait(&next, HOUR);
 
     let_time_pass(&pool, HOUR).await;
-    let hour_later = try_code(&app, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    let browser = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+    let hour_later = try_code(&app, &browser, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
     assert_eq!(hour_later.status(), StatusCode::NO_CONTENT);
 }
 
@@ -335,9 +372,19 @@ fn code_request(email: &str, address: &str) -> Request<Body> {
     request("/api/sign-in-codes", body, address)
 }
 
-async fn try_code(app: &Router, email: &str, code: &str, address: &str) -> Response {
+async fn asked_browser(app: &Router, email: &str, address: &str) -> String {
+    let asked = ask_for_code(app, email, address).await;
+    assert_allowed(&asked);
+    cookie_to_send_back(&asked)
+}
+
+async fn try_code(app: &Router, browser: &str, email: &str, code: &str, address: &str) -> Response {
     let body = format!(r#"{{"email":"{email}","code":"{code}"}}"#);
-    send(app, request("/api/session", body, address)).await
+    let mut request = request("/api/session", body, address);
+    request
+        .headers_mut()
+        .insert(COOKIE, browser.parse().unwrap());
+    send(app, request).await
 }
 
 fn request(path: &str, body: String, address: &str) -> Request<Body> {

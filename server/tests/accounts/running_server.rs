@@ -4,23 +4,36 @@ use std::{
     process::{Child, Command, Stdio},
 };
 
-use reqwest::{Client, Url, header::CONTENT_TYPE};
+use reqwest::{
+    Client, Url,
+    header::{CONTENT_TYPE, COOKIE},
+};
 use server::LISTENING_ON;
 use sqlx::PgPool;
 
-use crate::pretend_neon::{PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE};
+use crate::{
+    browser::ask_for_code,
+    pretend_neon::{PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE},
+};
 
 pub async fn log_after_asking_for_code(pool: &PgPool, neon: &PretendNeon) -> String {
     let body = r#"{"email":"fern@example.com"}"#.to_string();
-    log_after_posting(pool, neon, "/api/sign-in-codes", body).await
+    log_after_posting(pool, neon, "/api/sign-in-codes", body, "").await
 }
 
 pub async fn log_after_signing_in(pool: &PgPool, neon: &PretendNeon) -> String {
     let body = format!(r#"{{"email":"fern@example.com","code":"{RIGHT_CODE}"}}"#);
-    log_after_posting(pool, neon, "/api/session", body).await
+    let asked = ask_for_code(pool, "fern@example.com").await;
+    log_after_posting(pool, neon, "/api/session", body, &asked).await
 }
 
-async fn log_after_posting(pool: &PgPool, neon: &PretendNeon, path: &str, body: String) -> String {
+async fn log_after_posting(
+    pool: &PgPool,
+    neon: &PretendNeon,
+    path: &str,
+    body: String,
+    cookie: &str,
+) -> String {
     let database_url = database_url(pool);
 
     let mut server = Command::new(env!("CARGO_BIN_EXE_server"))
@@ -34,7 +47,7 @@ async fn log_after_posting(pool: &PgPool, neon: &PretendNeon, path: &str, body: 
         .unwrap();
 
     let server_url = wait_for_url(&mut server);
-    post(format!("{server_url}{path}"), body).await;
+    post(format!("{server_url}{path}"), body, cookie).await;
 
     server.kill().unwrap();
     let output = server.wait_with_output().unwrap();
@@ -59,11 +72,12 @@ fn wait_for_url(server: &mut Child) -> String {
         .to_string()
 }
 
-async fn post(url: String, body: String) {
+async fn post(url: String, body: String, cookie: &str) {
     Client::new()
         .post(url)
         .header("Sec-Fetch-Site", "same-origin")
         .header(CONTENT_TYPE, "application/json")
+        .header(COOKIE, cookie)
         .body(body)
         .send()
         .await

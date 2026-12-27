@@ -10,7 +10,7 @@ use sqlx::PgPool;
 use tower::ServiceExt;
 
 use crate::{
-    browser::{email_shown, sign_in},
+    browser::{ask_for_code, email_shown, sign_in},
     pretend_neon::{
         CODE_WITH_TOO_MANY_TRIES, EXPIRED_CODE, PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE,
     },
@@ -111,8 +111,9 @@ async fn code_with_too_many_tries_does_not_sign_in(pool: PgPool) {
 async fn bad_code_creates_no_account(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
+    let asked = ask_for_code(&pool, "fern@example.com").await;
     for code in ["000000", EXPIRED_CODE, CODE_WITH_TOO_MANY_TRIES] {
-        sign_in_with_code(&pool, &neon, code).await;
+        try_code(&pool, &neon, code, &asked).await;
     }
 
     let accounts: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
@@ -171,8 +172,9 @@ async fn unexpected_auth_provider_response_does_not_sign_in(pool: PgPool) {
 async fn used_code_does_not_sign_in_again(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
-    sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
-    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+    let asked = ask_for_code(&pool, "fern@example.com").await;
+    try_code(&pool, &neon, RIGHT_CODE, &asked).await;
+    let response = try_code(&pool, &neon, RIGHT_CODE, &asked).await;
 
     assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
 }
@@ -200,10 +202,9 @@ async fn signing_in_replaces_existing_session_id(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let planted = sign_in(&pool, "attacker-id", "attacker@example.com").await;
 
-    let mut request = sign_in_request(RIGHT_CODE, "same-origin");
-    let cookie = format!("__Host-session={planted}").parse().unwrap();
-    request.headers_mut().insert(COOKIE, cookie);
-    let response = send(&pool, &neon, request).await;
+    let asked = ask_for_code(&pool, "fern@example.com").await;
+    let cookies = format!("__Host-session={planted}; {asked}");
+    let response = try_code(&pool, &neon, RIGHT_CODE, &cookies).await;
 
     assert_ne!(session_id(&response), planted);
     let shown_to_attacker = email_shown(&pool, &planted).await;
@@ -215,10 +216,9 @@ async fn signing_in_again_ends_previous_session(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let previous = sign_in(&pool, "fern-id", "fern@example.com").await;
 
-    let mut request = sign_in_request(RIGHT_CODE, "same-origin");
-    let cookie = format!("__Host-session={previous}").parse().unwrap();
-    request.headers_mut().insert(COOKIE, cookie);
-    send(&pool, &neon, request).await;
+    let asked = ask_for_code(&pool, "fern@example.com").await;
+    let cookies = format!("__Host-session={previous}; {asked}");
+    try_code(&pool, &neon, RIGHT_CODE, &cookies).await;
 
     assert_eq!(email_shown(&pool, &previous).await, None);
 }
@@ -227,7 +227,8 @@ async fn signing_in_again_ends_previous_session(pool: PgPool) {
 async fn other_website_cannot_sign_in(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
-    let request = sign_in_request(RIGHT_CODE, "cross-site");
+    let asked = ask_for_code(&pool, "fern@example.com").await;
+    let request = sign_in_request(RIGHT_CODE, "cross-site", &asked);
     let response = send(&pool, &neon, request).await;
 
     assert_not_signed_in(&response, StatusCode::FORBIDDEN);
@@ -248,8 +249,9 @@ async fn redirected_code_does_not_sign_in(pool: PgPool) {
 async fn malformed_code_is_refused_before_auth_provider(pool: PgPool) {
     let broken = PretendNeon::start_broken().await;
 
+    let asked = ask_for_code(&pool, "fern@example.com").await;
     for code in ["", "12345", "1234567", "12345a", "１２３４５６"] {
-        let response = sign_in_with_code(&pool, &broken, code).await;
+        let response = try_code(&pool, &broken, code, &asked).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST, "for {code:?}");
     }
 }
@@ -258,7 +260,7 @@ async fn malformed_code_is_refused_before_auth_provider(pool: PgPool) {
 async fn impossible_email_cannot_sign_in(pool: PgPool) {
     let broken = PretendNeon::start_broken().await;
 
-    let mut request = sign_in_request(RIGHT_CODE, "same-origin");
+    let mut request = sign_in_request(RIGHT_CODE, "same-origin", "");
     *request.body_mut() = Body::from(r#"{"email":"fern","code":"123456"}"#);
     let response = send(&pool, &broken, request).await;
 
@@ -293,28 +295,39 @@ async fn refusal_reason_cannot_put_private_details_or_fake_lines_in_log(pool: Pg
 }
 
 #[sqlx::test]
-async fn unreachable_auth_provider_keeps_its_address_out_of_log(pool: PgPool) {
+async fn failing_to_send_code_keeps_auth_provider_address_out_of_log(pool: PgPool) {
     let neon = PretendNeon::unreachable();
 
-    for log in [
-        log_after_asking_for_code(&pool, &neon).await,
-        log_after_signing_in(&pool, &neon).await,
-    ] {
-        assert!(log.contains("sign-in code"), "no problem was logged: {log}");
-        assert!(!log.contains("localhost"), "{log}");
-    }
+    let log = log_after_asking_for_code(&pool, &neon).await;
+
+    assert_address_not_logged(&log);
+}
+
+#[sqlx::test]
+async fn failing_to_check_code_keeps_auth_provider_address_out_of_log(pool: PgPool) {
+    let neon = PretendNeon::unreachable();
+
+    let log = log_after_signing_in(&pool, &neon).await;
+
+    assert_address_not_logged(&log);
 }
 
 async fn sign_in_with_code(pool: &PgPool, neon: &PretendNeon, code: &str) -> Response {
-    send(pool, neon, sign_in_request(code, "same-origin")).await
+    let asked = ask_for_code(pool, "fern@example.com").await;
+    try_code(pool, neon, code, &asked).await
 }
 
-fn sign_in_request(code: &str, sent_from: &str) -> Request<Body> {
+async fn try_code(pool: &PgPool, neon: &PretendNeon, code: &str, cookies: &str) -> Response {
+    send(pool, neon, sign_in_request(code, "same-origin", cookies)).await
+}
+
+fn sign_in_request(code: &str, sent_from: &str, cookies: &str) -> Request<Body> {
     let body = format!(r#"{{"email":"fern@example.com","code":"{code}"}}"#);
 
     Request::post("/api/session")
         .header("Sec-Fetch-Site", sent_from)
         .header(CONTENT_TYPE, "application/json")
+        .header(COOKIE, cookies)
         .body(Body::from(body))
         .unwrap()
 }
@@ -350,6 +363,11 @@ async fn assert_reason(response: Response, reason: &str) {
 fn assert_not_signed_in(response: &Response, status: StatusCode) {
     assert_eq!(response.status(), status);
     assert_eq!(session_cookie(response), None);
+}
+
+fn assert_address_not_logged(log: &str) {
+    assert!(log.contains("sign-in code"), "no problem was logged: {log}");
+    assert!(!log.contains("localhost"), "{log}");
 }
 
 fn assert_problem_logged_safely(log: &str) {
