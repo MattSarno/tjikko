@@ -19,5 +19,11 @@ export default defineConfig({
         "no-restricted-imports": ["error", { patterns: [intoNeighbor] }],
       },
     },
+    {
+      files: ["tests/**"],
+      rules: {
+        "no-restricted-imports": "off",
+      },
+    },
   ],
 });
