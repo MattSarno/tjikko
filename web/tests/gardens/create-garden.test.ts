@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const NOON = new Date("2026-12-27T12:00:00Z");
 const NEW_GARDEN = { name: "Backyard", growingSeason: { start: "05-15", end: "10-01" } };
-const GARDEN = { ...NEW_GARDEN, firstSeason: { start: "2027-05-15", end: "2027-10-01" } };
+const GARDEN = { ...NEW_GARDEN, seasons: [{ start: "2027-05-15", end: "2027-10-01" }] };
 
 beforeEach(() => {
   vi.stubGlobal("localStorage", emptyStorage());

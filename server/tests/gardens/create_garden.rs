@@ -26,7 +26,7 @@ struct NewGarden<'a> {
 struct Garden {
     name: String,
     growing_season: SavedDates,
-    first_season: SavedDates,
+    seasons: [SavedDates; 1],
 }
 
 #[derive(Deserialize)]
@@ -58,7 +58,7 @@ async fn garden_comes_back_with_its_first_season() {
 
     assert_eq!(garden.name, "Backyard");
     assert_dates(&garden.growing_season, "05-15", "10-01");
-    assert_dates(&garden.first_season, "2027-05-15", "2027-10-01");
+    assert_dates(&garden.seasons[0], "2027-05-15", "2027-10-01");
 }
 
 #[tokio::test]
@@ -201,7 +201,7 @@ async fn created(response: Response) -> Garden {
 async fn assert_first_season(growing_season: Dates, today: &str, (start, end): (&str, &str)) {
     let garden = created(create_garden("Backyard", growing_season, today).await).await;
 
-    assert_dates(&garden.first_season, start, end);
+    assert_dates(&garden.seasons[0], start, end);
 }
 
 async fn assert_refused(response: Response, problem: &str) {
