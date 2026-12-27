@@ -282,6 +282,33 @@ async fn guess_from_another_browser_is_refused_before_auth_provider(pool: PgPool
 }
 
 #[sqlx::test]
+async fn fifth_try_at_code_can_sign_in(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let browser = ask_for_code(&pool, "fern@example.com").await;
+    for _ in 1..=4 {
+        try_code(&pool, &neon, "000000", &browser).await;
+    }
+
+    let fifth = try_code(&pool, &neon, RIGHT_CODE, &browser).await;
+
+    assert_eq!(fifth.status(), StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
+async fn sixth_try_at_code_is_refused(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let browser = ask_for_code(&pool, "fern@example.com").await;
+    for _ in 1..=5 {
+        try_code(&pool, &neon, "000000", &browser).await;
+    }
+
+    let sixth = try_code(&pool, &neon, RIGHT_CODE, &browser).await;
+
+    assert_not_signed_in(&sixth, StatusCode::UNAUTHORIZED);
+    assert_reason(sixth, "too-many-tries").await;
+}
+
+#[sqlx::test]
 async fn code_stops_working_after_fifteen_minutes(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let browser = ask_for_code(&pool, "fern@example.com").await;
