@@ -6,7 +6,7 @@ pub fn is_possible_email(email: &str) -> bool {
     };
 
     email.len() <= LONGEST_EMAIL
-        && !email.contains(char::is_whitespace)
+        && !email.contains(|c: char| c.is_whitespace() || c.is_control())
         && !name.is_empty()
         && is_possible_domain(domain)
 }

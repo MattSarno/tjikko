@@ -191,6 +191,7 @@ async fn incomplete_email_is_refused_before_auth_provider(pool: PgPool) {
         "fern@@example.com",
         "fern smith@example.com",
         "fern@exam ple.com",
+        r"fern\u0000@example.com",
     ] {
         let status = ask_for_code(&pool, &neon, email).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "for {email:?}");
