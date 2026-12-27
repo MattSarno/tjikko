@@ -1,9 +1,13 @@
 mod ask_for_code;
+mod browser_id;
+mod code_requests;
 mod current_user;
+mod end_session;
 mod get_session;
 mod possible_email;
 mod resume_session;
 mod routes;
+mod secret;
 mod session_id;
 mod sign_in;
 mod sign_in_attempts;
@@ -13,6 +17,7 @@ mod start_session;
 mod visitor;
 
 use ask_for_code::ask_for_code;
+use end_session::end_session;
 use get_session::get_session;
 use resume_session::{User, resume_session};
 use sign_in::sign_in;

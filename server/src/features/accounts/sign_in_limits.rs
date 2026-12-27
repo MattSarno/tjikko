@@ -6,17 +6,18 @@ use sqlx::PgPool;
 
 use super::{
     sign_in_attempts::{Attempt, save_unless_limited},
-    visitor::identify_visitor,
+    visitor::Visitor,
 };
 
 pub const LONGEST_LIMIT: f64 = DAY;
 
-const ASK_FOR_CODE: Action = Action {
+pub const ASK_FOR_CODE: Action = Action {
     name: "ask for code",
     limits: &[
         Limit::new(CountedBy::Email, 1, MINUTE),
         Limit::new(CountedBy::Email, 10, DAY),
         Limit::new(CountedBy::Visitor, 10, HOUR),
+        Limit::new(CountedBy::Neighborhood, 30, HOUR),
         Limit::new(CountedBy::Everyone, 100, HOUR),
     ],
 };
@@ -24,7 +25,7 @@ const ASK_FOR_CODE: Action = Action {
 const TRY_CODE: Action = Action {
     name: "try code",
     limits: &[
-        Limit::new(CountedBy::Email, 20, DAY),
+        Limit::new(CountedBy::Code, 20, DAY),
         Limit::new(CountedBy::Visitor, 30, HOUR),
     ],
 };
@@ -37,7 +38,9 @@ pub type RetryAfter = [(HeaderName, String); 1];
 
 pub enum CountedBy {
     Email,
+    Code,
     Visitor,
+    Neighborhood,
     Everyone,
 }
 
@@ -92,7 +95,7 @@ impl SignInLimits {
         headers: &HeaderMap,
     ) -> Result<Option<f64>, Refusal> {
         let email = email.to_lowercase();
-        let visitor = identify_visitor(headers, self.visitor_address_header.as_deref());
+        let visitor = Visitor::identify(headers, self.visitor_address_header.as_deref());
 
         let attempt = save_unless_limited(&self.pool, action, &email, &visitor)
             .await
@@ -102,7 +105,17 @@ impl SignInLimits {
             })?;
 
         match attempt {
-            Attempt::Saved { next_wait_seconds } => Ok(next_wait_seconds),
+            Attempt::Saved {
+                next_wait_seconds,
+                used_up_everyones_limit,
+            } => {
+                if used_up_everyones_limit {
+                    eprintln!(
+                        "Nobody new can sign in for now. The limit everyone shares is used up."
+                    );
+                }
+                Ok(next_wait_seconds)
+            }
             Attempt::Limited { wait_seconds } => Err(Refusal::TooMany { wait_seconds }),
         }
     }

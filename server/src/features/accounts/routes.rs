@@ -21,10 +21,10 @@ pub fn register_routes(
         .route(SESSION_PATH, get(get_session).delete(sign_out))
         .route(
             SESSION_PATH,
-            post(sign_in).with_state((pool, limits.clone(), codes.clone())),
+            post(sign_in).with_state((pool.clone(), limits.clone(), codes.clone())),
         )
         .route(
             "/api/sign-in-codes",
-            post(ask_for_code).with_state((limits, codes)),
+            post(ask_for_code).with_state((pool, limits, codes)),
         )
 }

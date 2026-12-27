@@ -2,7 +2,7 @@ use axum::{
     body::{Body, to_bytes},
     http::{
         Request, StatusCode,
-        header::{CONTENT_TYPE, HOST, ORIGIN},
+        header::{CONTENT_TYPE, HOST, ORIGIN, SET_COOKIE},
     },
 };
 use sqlx::PgPool;
@@ -33,6 +33,27 @@ async fn asking_for_code_says_how_long_it_is(pool: PgPool) {
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
     let right_length = RIGHT_CODE.len();
     assert_eq!(body, format!(r#"{{"codeLength":{right_length}}}"#));
+}
+
+#[sqlx::test]
+async fn cookie_from_asking_is_locked_down(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone(), None);
+    let response = app.oneshot(code_request("fern@example.com")).await.unwrap();
+
+    let cookie = response
+        .headers()
+        .get(SET_COOKIE)
+        .expect("no cookie was set");
+    let cookie = cookie.to_str().unwrap();
+    assert!(cookie.starts_with("__Host-"), "{cookie}");
+    for rule in ["HttpOnly", "Secure", "SameSite=Lax", "Path=/"] {
+        assert!(
+            cookie.split("; ").any(|set| set == rule),
+            "{rule} is missing from {cookie}"
+        );
+    }
 }
 
 #[sqlx::test]
@@ -196,6 +217,42 @@ async fn impossible_email_is_refused_before_auth_provider(pool: PgPool) {
     }
 
     assert!(neon.emailed().is_empty());
+}
+
+#[sqlx::test]
+async fn incomplete_email_is_refused_before_auth_provider(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    for email in [
+        "fern@",
+        "@example.com",
+        "fern@example",
+        "fern@.com",
+        "fern@example.",
+        "fern@@example.com",
+        "fern smith@example.com",
+        "fern@exam ple.com",
+    ] {
+        let status = ask_for_code(&pool, &neon, email).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "for {email:?}");
+    }
+
+    assert!(neon.emailed().is_empty());
+}
+
+#[sqlx::test]
+async fn unusual_email_can_still_ask_for_code(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    for email in [
+        "fern+garden@example.com",
+        "o'fern@example.com",
+        "f@garden.example.co.uk",
+        "fern_1@xn--bcher-kva.example",
+    ] {
+        let status = ask_for_code(&pool, &neon, email).await;
+        assert_eq!(status, StatusCode::OK, "for {email:?}");
+    }
 }
 
 async fn ask_for_code(pool: &PgPool, neon: &PretendNeon, email: &str) -> StatusCode {

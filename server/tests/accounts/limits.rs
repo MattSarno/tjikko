@@ -5,14 +5,21 @@ use axum::{
     body::Body,
     http::{
         Request, StatusCode,
-        header::{CONTENT_TYPE, RETRY_AFTER},
+        header::{CONTENT_TYPE, COOKIE, RETRY_AFTER},
     },
     response::Response,
 };
-use sqlx::PgPool;
+use sqlx::{
+    PgPool,
+    postgres::{PgConnectOptions, PgPoolOptions},
+};
 use tower::ServiceExt;
 
-use crate::pretend_neon::{PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE};
+use crate::{
+    browser::cookie_to_send_back,
+    pretend_neon::{PretendNeon, RIGHT_CODE, TRUSTED_WEBSITE},
+    running_server::log_after_asking_for_code,
+};
 
 const SECOND: Duration = Duration::from_secs(1);
 const MINUTE: Duration = Duration::from_secs(60);
@@ -20,6 +27,7 @@ const HOUR: Duration = Duration::from_secs(60 * 60);
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 const ADDRESS_HEADER: &str = "CF-Connecting-IP";
+const NO_COOKIES: &str = "";
 const WRONG_CODE: &str = "000000";
 
 #[sqlx::test]
@@ -141,6 +149,23 @@ async fn visitor_cannot_dodge_limit_within_own_ipv6_network(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn neighboring_ipv6_networks_together_get_thirty_codes_an_hour(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+
+    for network in 1..=3 {
+        ask_for_ten_people(&app, &format!("2001:db8:1:{network}::1")).await;
+    }
+
+    let neighbor = ask_for_code(&app, "fern@example.com", "2001:db8:1:4::1").await;
+    assert_must_wait(&neighbor, HOUR);
+    assert_allowed(&ask_for_code(&app, "fern@example.com", "2001:db8:2:1::1").await);
+
+    let_time_pass(&pool, HOUR).await;
+    assert_allowed(&ask_for_code(&app, "moss@example.com", "2001:db8:1:4::1").await);
+}
+
+#[sqlx::test]
 async fn visitor_cannot_dodge_limit_with_made_up_header(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let app = app(&pool, &neon);
@@ -192,6 +217,39 @@ async fn everyone_together_gets_hundred_codes_an_hour(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn using_up_everyones_limit_is_logged(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    save_code_requests(&pool, 99).await;
+
+    let log = log_after_asking_for_code(&pool, &neon).await;
+
+    assert!(log.contains("everyone"), "nothing was logged: {log:?}");
+    assert!(!log.contains("fern@example.com"), "{log}");
+}
+
+#[sqlx::test]
+async fn being_near_everyones_limit_is_not_logged(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    save_code_requests(&pool, 98).await;
+
+    let log = log_after_asking_for_code(&pool, &neon).await;
+
+    assert_eq!(log, "");
+}
+
+#[sqlx::test]
+async fn impossible_email_does_not_use_up_limit(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+
+    for number in 1..=10 {
+        ask_for_code(&app, &format!("{number}@"), "192.0.2.1").await;
+    }
+
+    assert_allowed(&ask_for_code(&app, "fern@example.com", "192.0.2.1").await);
+}
+
+#[sqlx::test]
 async fn refused_request_does_not_use_up_limit(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let app = app(&pool, &neon);
@@ -221,23 +279,157 @@ async fn simultaneous_requests_send_one_code(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn refused_request_does_not_wait_for_others(
+    pool_options: PgPoolOptions,
+    connect_options: PgConnectOptions,
+) {
+    let gives_up_waiting = connect_options.options([("lock_timeout", "1s")]);
+    let pool = pool_options.connect_with(gives_up_waiting).await.unwrap();
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+    ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+
+    let mut someone_else = pool.begin().await.unwrap();
+    sqlx::query("LOCK TABLE sign_in_attempts IN SHARE ROW EXCLUSIVE MODE")
+        .execute(&mut *someone_else)
+        .await
+        .unwrap();
+    let refused = ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+
+    assert_must_wait(&refused, MINUTE);
+}
+
+#[sqlx::test]
+async fn past_sign_in_does_not_show_in_limit(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+    let fern = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+    try_code(&app, &fern, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    let_time_pass(&pool, 5 * HOUR).await;
+
+    let stranger = asked_browser(&app, "fern@example.com", "198.51.100.1").await;
+    for _ in 1..=20 {
+        let response = try_code(
+            &app,
+            &stranger,
+            "fern@example.com",
+            WRONG_CODE,
+            "198.51.100.1",
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    let next = try_code(
+        &app,
+        &stranger,
+        "fern@example.com",
+        WRONG_CODE,
+        "198.51.100.1",
+    )
+    .await;
+    assert_must_wait(&next, DAY);
+}
+
+#[sqlx::test]
 async fn email_gets_twenty_tries_a_day(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let app = app(&pool, &neon);
 
-    ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+    let browser = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
     for visitor in 1..=20 {
         let address = format!("192.0.2.{visitor}");
-        let response = try_code(&app, "fern@example.com", WRONG_CODE, &address).await;
+        let response = try_code(&app, &browser, "fern@example.com", WRONG_CODE, &address).await;
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
-    let right_code = try_code(&app, "fern@example.com", RIGHT_CODE, "198.51.100.1").await;
+    let right_code = try_code(
+        &app,
+        &browser,
+        "fern@example.com",
+        RIGHT_CODE,
+        "198.51.100.1",
+    )
+    .await;
     assert_must_wait(&right_code, DAY);
 
     let_time_pass(&pool, DAY).await;
-    let day_later = try_code(&app, "fern@example.com", RIGHT_CODE, "198.51.100.1").await;
+    let browser = asked_browser(&app, "fern@example.com", "198.51.100.1").await;
+    let day_later = try_code(
+        &app,
+        &browser,
+        "fern@example.com",
+        RIGHT_CODE,
+        "198.51.100.1",
+    )
+    .await;
     assert_eq!(day_later.status(), StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
+async fn guesses_from_other_browsers_do_not_lock_email_out(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+
+    for _ in 1..=20 {
+        try_code(
+            &app,
+            NO_COOKIES,
+            "fern@example.com",
+            WRONG_CODE,
+            "198.51.100.1",
+        )
+        .await;
+    }
+
+    let fern = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+    let response = try_code(&app, &fern, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
+async fn guesses_after_asking_do_not_lock_email_out(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+
+    let stranger = asked_browser(&app, "fern@example.com", "198.51.100.1").await;
+    for _ in 1..=20 {
+        try_code(
+            &app,
+            &stranger,
+            "fern@example.com",
+            WRONG_CODE,
+            "198.51.100.1",
+        )
+        .await;
+    }
+    let_time_pass(&pool, MINUTE).await;
+
+    let fern = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+    let response = try_code(&app, &fern, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
+async fn only_latest_browser_to_ask_can_try_code(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+    let stranger = asked_browser(&app, "fern@example.com", "198.51.100.1").await;
+    let_time_pass(&pool, MINUTE).await;
+    let fern = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+
+    let refused = try_code(
+        &app,
+        &stranger,
+        "fern@example.com",
+        RIGHT_CODE,
+        "198.51.100.1",
+    )
+    .await;
+    assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+
+    let response = try_code(&app, &fern, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
 }
 
 #[sqlx::test]
@@ -247,15 +439,18 @@ async fn visitor_gets_thirty_tries_an_hour(pool: PgPool) {
 
     for person in 1..=30 {
         let email = format!("{person}@example.com");
-        let response = try_code(&app, &email, WRONG_CODE, "192.0.2.1").await;
+        let browser = asked_browser(&app, &email, &format!("198.51.100.{person}")).await;
+        let response = try_code(&app, &browser, &email, WRONG_CODE, "192.0.2.1").await;
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
-    let next = try_code(&app, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    let browser = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+    let next = try_code(&app, &browser, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
     assert_must_wait(&next, HOUR);
 
     let_time_pass(&pool, HOUR).await;
-    let hour_later = try_code(&app, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    let browser = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+    let hour_later = try_code(&app, &browser, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
     assert_eq!(hour_later.status(), StatusCode::NO_CONTENT);
 }
 
@@ -274,6 +469,18 @@ async fn let_time_pass(pool: &PgPool, time: Duration) {
         .execute(pool)
         .await
         .unwrap();
+}
+
+async fn save_code_requests(pool: &PgPool, count: i32) {
+    sqlx::query(
+        "INSERT INTO sign_in_attempts (action, email, visitor)
+         SELECT 'ask for code', number || '@example.com', 'visitor ' || number
+         FROM generate_series(1, $1) AS number",
+    )
+    .bind(count)
+    .execute(pool)
+    .await
+    .unwrap();
 }
 
 async fn ask_for_ten_people(app: &Router, address: &str) {
@@ -295,9 +502,19 @@ fn code_request(email: &str, address: &str) -> Request<Body> {
     request("/api/sign-in-codes", body, address)
 }
 
-async fn try_code(app: &Router, email: &str, code: &str, address: &str) -> Response {
+async fn asked_browser(app: &Router, email: &str, address: &str) -> String {
+    let asked = ask_for_code(app, email, address).await;
+    assert_allowed(&asked);
+    cookie_to_send_back(&asked)
+}
+
+async fn try_code(app: &Router, browser: &str, email: &str, code: &str, address: &str) -> Response {
     let body = format!(r#"{{"email":"{email}","code":"{code}"}}"#);
-    send(app, request("/api/session", body, address)).await
+    let mut request = request("/api/session", body, address);
+    request
+        .headers_mut()
+        .insert(COOKIE, browser.parse().unwrap());
+    send(app, request).await
 }
 
 fn request(path: &str, body: String, address: &str) -> Request<Body> {

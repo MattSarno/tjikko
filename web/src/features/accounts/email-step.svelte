@@ -12,6 +12,7 @@
 
   let { email = $bindable(), onsent }: Props = $props();
 
+  let field: Field;
   let progress = $state<Progress>({ status: "ready" });
 
   async function submit(event: SubmitEvent) {
@@ -24,6 +25,7 @@
       onsent(result);
     } else {
       progress = result;
+      if (result.status === "impossible-email") field.select();
     }
   }
 </script>
@@ -31,11 +33,15 @@
 <h1>Sign in</h1>
 <form onsubmit={submit}>
   <Field
+    bind:this={field}
     label="Email"
     type="email"
     autocomplete="email"
     required
     hint="We'll email you a sign-in code. No password needed."
+    error={progress.status === "impossible-email"
+      ? "That email doesn't look right. Check it and try again."
+      : undefined}
     bind:value={email}
   />
   {#if progress.status === "too-many-codes"}

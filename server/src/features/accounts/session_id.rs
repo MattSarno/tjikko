@@ -4,7 +4,8 @@ use axum_extra::extract::{
     CookieJar,
     cookie::{Cookie, SameSite},
 };
-use sha2::{Digest, Sha256};
+
+use super::secret::{generate_secret, hash_secret};
 
 pub const LONGEST_TIME_AWAY_DAYS: i32 = 30;
 pub const LONGEST_SESSION_DAYS: i32 = 365;
@@ -16,15 +17,7 @@ pub struct SessionId(String);
 
 impl SessionId {
     pub fn generate() -> std::io::Result<Self> {
-        let mut bytes = [0u8; 32];
-        getrandom::fill(&mut bytes)?;
-
-        let mut hex = String::new();
-        for byte in bytes {
-            hex.push_str(&format!("{byte:02x}"));
-        }
-
-        Ok(Self(hex))
+        Ok(Self(generate_secret()?))
     }
 
     pub fn from_cookies(cookies: &CookieJar) -> Option<Self> {
@@ -47,6 +40,6 @@ impl SessionId {
     }
 
     pub fn hash(&self) -> Vec<u8> {
-        Sha256::digest(&self.0).to_vec()
+        hash_secret(&self.0)
     }
 }
