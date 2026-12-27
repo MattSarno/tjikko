@@ -17,6 +17,12 @@ pub enum Attempt {
     },
 }
 
+#[derive(Default)]
+struct Waits {
+    longest: Option<f64>,
+    includes_everyone: bool,
+}
+
 pub async fn save_unless_limited(
     pool: &PgPool,
     action: &Action,
@@ -24,12 +30,28 @@ pub async fn save_unless_limited(
     visitor: &Visitor,
 ) -> Result<Attempt, sqlx::Error> {
     let mut transaction = pool.begin().await?;
-    if let Some(wait_seconds) = longest_wait(&mut transaction, action, email, visitor).await? {
+
+    let waits = find_waits(&mut transaction, action, email, visitor).await?;
+    if let Some(wait_seconds) = waits.longest {
         return Ok(Attempt::Limited { wait_seconds });
     }
 
     make_others_wait_their_turn(&mut transaction).await?;
-    save_if_still_allowed(transaction, action, email, visitor).await
+
+    let waits_after_our_turn = find_waits(&mut transaction, action, email, visitor).await?;
+    if let Some(wait_seconds) = waits_after_our_turn.longest {
+        return Ok(Attempt::Limited { wait_seconds });
+    }
+
+    delete_old_attempts(&mut transaction).await?;
+    save_attempt(&mut transaction, action, email, visitor).await?;
+    let next_waits = find_waits(&mut transaction, action, email, visitor).await?;
+    transaction.commit().await?;
+
+    Ok(Attempt::Saved {
+        next_wait_seconds: next_waits.longest,
+        used_up_everyones_limit: next_waits.includes_everyone,
+    })
 }
 
 async fn make_others_wait_their_turn(
@@ -42,60 +64,24 @@ async fn make_others_wait_their_turn(
     Ok(())
 }
 
-async fn save_if_still_allowed(
-    mut transaction: PgTransaction<'_>,
-    action: &Action,
-    email: &str,
-    visitor: &Visitor,
-) -> Result<Attempt, sqlx::Error> {
-    if let Some(wait_seconds) = longest_wait(&mut transaction, action, email, visitor).await? {
-        return Ok(Attempt::Limited { wait_seconds });
-    }
-
-    delete_old_attempts(&mut transaction).await?;
-    save_attempt(&mut transaction, action, email, visitor).await?;
-    let next_wait_seconds = longest_wait(&mut transaction, action, email, visitor).await?;
-    let used_up_everyones_limit =
-        is_everyones_limit_used_up(&mut transaction, action, email, visitor).await?;
-    transaction.commit().await?;
-
-    Ok(Attempt::Saved {
-        next_wait_seconds,
-        used_up_everyones_limit,
-    })
-}
-
-async fn longest_wait(
+async fn find_waits(
     transaction: &mut PgTransaction<'_>,
     action: &Action,
     email: &str,
     visitor: &Visitor,
-) -> Result<Option<f64>, sqlx::Error> {
-    let mut longest = None;
+) -> Result<Waits, sqlx::Error> {
+    let mut waits = Waits::default();
     for limit in action.limits {
         let wait = wait_for(transaction, action, limit, email, visitor).await?;
-        if wait > longest {
-            longest = wait;
+        if wait > waits.longest {
+            waits.longest = wait;
+        }
+        if wait.is_some() && matches!(limit.counted_by, CountedBy::Everyone) {
+            waits.includes_everyone = true;
         }
     }
 
-    Ok(longest)
-}
-
-async fn is_everyones_limit_used_up(
-    transaction: &mut PgTransaction<'_>,
-    action: &Action,
-    email: &str,
-    visitor: &Visitor,
-) -> Result<bool, sqlx::Error> {
-    for limit in action.limits {
-        if matches!(limit.counted_by, CountedBy::Everyone) {
-            let wait = wait_for(transaction, action, limit, email, visitor).await?;
-            return Ok(wait.is_some());
-        }
-    }
-
-    Ok(false)
+    Ok(waits)
 }
 
 async fn wait_for(
