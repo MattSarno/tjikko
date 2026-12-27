@@ -6,13 +6,17 @@ mod possible_email;
 mod routes;
 mod session_id;
 mod sign_in;
+mod sign_in_attempts;
+mod sign_in_limits;
 mod sign_out;
 mod start_session;
+mod visitor;
 
 use ask_for_code::ask_for_code;
 use find_user::{User, find_user};
 use get_session::get_session;
 use sign_in::sign_in;
+use sign_in_limits::SignInLimits;
 use sign_out::sign_out;
 
 pub use current_user::CurrentUser;

@@ -1,3 +1,5 @@
 mod neon;
+mod outcomes;
 
-pub use neon::{CODE_LENGTH, SignInCodes, is_possible_code};
+pub use neon::SignInCodes;
+pub use outcomes::{CodeCheck, CodeDelivery};

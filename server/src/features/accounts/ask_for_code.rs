@@ -1,8 +1,13 @@
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::State,
+    http::{HeaderMap, StatusCode},
+    response,
+};
 use serde::{Deserialize, Serialize};
 
-use super::possible_email::is_possible_email;
-use crate::features::sign_in_codes::{CODE_LENGTH, SignInCodes};
+use super::{SignInLimits, possible_email::is_possible_email};
+use crate::features::sign_in_codes::{CodeDelivery, SignInCodes};
 
 #[derive(Deserialize)]
 pub struct CodeRequest {
@@ -16,19 +21,19 @@ pub struct SentCode {
 }
 
 pub async fn ask_for_code(
-    State(codes): State<SignInCodes>,
+    State((limits, codes)): State<(SignInLimits, SignInCodes)>,
+    headers: HeaderMap,
     Json(request): Json<CodeRequest>,
-) -> Result<Json<SentCode>, StatusCode> {
+) -> response::Result<Json<SentCode>> {
     if !is_possible_email(&request.email) {
-        return Err(StatusCode::BAD_REQUEST);
+        return Err(StatusCode::BAD_REQUEST.into());
     }
 
-    codes.send(&request.email).await.map_err(|message| {
-        eprintln!("{message}");
-        StatusCode::BAD_GATEWAY
-    })?;
+    limits.count_code_request(&request.email, &headers).await?;
 
-    Ok(Json(SentCode {
-        code_length: CODE_LENGTH,
-    }))
+    match codes.send(&request.email).await {
+        CodeDelivery::Sent { code_length } => Ok(Json(SentCode { code_length })),
+        CodeDelivery::LimitReached => Err(StatusCode::TOO_MANY_REQUESTS.into()),
+        CodeDelivery::Unavailable => Err(StatusCode::BAD_GATEWAY.into()),
+    }
 }

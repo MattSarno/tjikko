@@ -1,45 +1,16 @@
 use std::time::Duration;
 
-use reqwest::{Client, RequestBuilder, header::ORIGIN, redirect::Policy};
+use reqwest::{Client, RequestBuilder, StatusCode, header::ORIGIN, redirect::Policy};
 use serde::{Deserialize, Serialize};
 
-pub const CODE_LENGTH: usize = 6;
+use super::outcomes::{CodeCheck, CodeDelivery, VerifiedUser};
 
+const CODE_LENGTH: usize = 6;
 const SEND_CODE_PATH: &str = "/email-otp/send-verification-otp";
 const VERIFY_CODE_PATH: &str = "/sign-in/email-otp";
 const SIGN_IN_CODE_TYPE: &str = "sign-in";
 const BAD_CODE_REASONS: [&str; 3] = ["INVALID_OTP", "OTP_EXPIRED", "TOO_MANY_ATTEMPTS"];
 const TIMEOUT_WAIT: Duration = Duration::from_secs(10);
-
-#[derive(Serialize)]
-struct SendCode<'a> {
-    email: &'a str,
-    r#type: &'a str,
-}
-
-#[derive(Serialize)]
-struct VerifyCode<'a> {
-    email: &'a str,
-    otp: &'a str,
-}
-
-#[derive(Deserialize)]
-struct VerifiedCode {
-    user: VerifiedUser,
-}
-
-#[derive(Deserialize)]
-struct Refusal {
-    #[serde(rename = "code")]
-    reason: String,
-}
-
-#[derive(Deserialize)]
-pub struct VerifiedUser {
-    #[serde(rename = "id")]
-    pub auth_provider_id: String,
-    pub email: String,
-}
 
 #[derive(Clone)]
 pub struct SignInCodes {
@@ -62,7 +33,23 @@ impl SignInCodes {
         }
     }
 
-    pub async fn send(&self, email: &str) -> Result<(), String> {
+    pub async fn send(&self, email: &str) -> CodeDelivery {
+        self.try_to_send(email).await.unwrap_or_else(|problem| {
+            eprintln!("{problem}");
+            CodeDelivery::Unavailable
+        })
+    }
+
+    pub async fn verify(&self, email: &str, code: &str) -> CodeCheck {
+        self.try_to_verify(email, code)
+            .await
+            .unwrap_or_else(|problem| {
+                eprintln!("{problem}");
+                CodeCheck::Unavailable
+            })
+    }
+
+    async fn try_to_send(&self, email: &str) -> Result<CodeDelivery, String> {
         let body = SendCode {
             email,
             r#type: SIGN_IN_CODE_TYPE,
@@ -75,14 +62,24 @@ impl SignInCodes {
             .map_err(|error| format!("Could not reach Neon to send a sign-in code.\n{error:?}"))?;
 
         let status = response.status();
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            return Ok(CodeDelivery::LimitReached);
+        }
+
         if !status.is_success() {
             return Err(format!("Neon did not send the sign-in code: {status}."));
         }
 
-        Ok(())
+        Ok(CodeDelivery::Sent {
+            code_length: CODE_LENGTH,
+        })
     }
 
-    pub async fn verify(&self, email: &str, code: &str) -> Result<Option<VerifiedUser>, String> {
+    async fn try_to_verify(&self, email: &str, code: &str) -> Result<CodeCheck, String> {
+        if !is_possible_code(code) {
+            return Ok(CodeCheck::Malformed);
+        }
+
         let body = VerifyCode { email, otp: code };
 
         let response = self
@@ -92,13 +89,17 @@ impl SignInCodes {
             .map_err(|error| format!("Could not reach Neon to check a sign-in code.\n{error:?}"))?;
 
         let status = response.status();
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            return Ok(CodeCheck::LimitReached);
+        }
+
         if !status.is_success() {
             let refusal: Refusal = response.json().await.map_err(|_| {
                 format!("Neon could not check a sign-in code: {status}, with no readable reason.")
             })?;
 
             if BAD_CODE_REASONS.contains(&refusal.reason.as_str()) {
-                return Ok(None);
+                return Ok(CodeCheck::Bad);
             }
 
             let reason = reason_safe_to_log(&refusal.reason);
@@ -111,7 +112,10 @@ impl SignInCodes {
             format!("Neon accepted a sign-in code: {status}, but did not say whose it was.")
         })?;
 
-        Ok(Some(verified.user))
+        Ok(CodeCheck::Right(VerifiedUser {
+            auth_provider_id: verified.user.id,
+            email: verified.user.email,
+        }))
     }
 
     fn post(&self, path: &str, body: &impl Serialize) -> RequestBuilder {
@@ -123,7 +127,36 @@ impl SignInCodes {
     }
 }
 
-pub fn is_possible_code(code: &str) -> bool {
+#[derive(Serialize)]
+struct SendCode<'a> {
+    email: &'a str,
+    r#type: &'a str,
+}
+
+#[derive(Serialize)]
+struct VerifyCode<'a> {
+    email: &'a str,
+    otp: &'a str,
+}
+
+#[derive(Deserialize)]
+struct VerifiedCode {
+    user: NeonUser,
+}
+
+#[derive(Deserialize)]
+struct NeonUser {
+    id: String,
+    email: String,
+}
+
+#[derive(Deserialize)]
+struct Refusal {
+    #[serde(rename = "code")]
+    reason: String,
+}
+
+fn is_possible_code(code: &str) -> bool {
     code.len() == CODE_LENGTH && code.chars().all(|digit| digit.is_ascii_digit())
 }
 

@@ -1,3 +1,4 @@
 disallowed-methods = [
     { path = "server::features::accounts::register_routes", reason = "only lib.rs registers a feature's routes" },
 ]
+large-error-ignored = ["axum::response::ErrorResponse"]

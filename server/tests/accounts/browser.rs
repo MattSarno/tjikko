@@ -22,6 +22,7 @@ pub async fn email_shown(pool: &PgPool, session_id: &str) -> Option<String> {
         pool.clone(),
         TRUSTED_WEBSITE.to_string(),
         "http://localhost:1/unused".to_string(),
+        None,
     )
     .oneshot(request)
     .await

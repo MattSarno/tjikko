@@ -51,6 +51,7 @@ async fn send(pool: PgPool, request: Request<Body>) -> Response {
         pool,
         TRUSTED_WEBSITE.to_string(),
         "http://localhost:1/unused".to_string(),
+        None,
     );
     app.oneshot(request).await.unwrap()
 }

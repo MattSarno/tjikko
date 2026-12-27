@@ -1,5 +1,6 @@
 use std::{env, process::exit};
 
+use server::LISTENING_ON;
 use sqlx::{Connection, PgConnection, PgPool};
 
 #[tokio::main]
@@ -24,15 +25,24 @@ async fn start_server() -> Result<(), String> {
         "Copy the Auth URL from the Neon console, under Settings > Better Auth > Project Info",
     )?;
 
+    let visitor_address_header = env::var("VISITOR_ADDRESS_HEADER").ok();
+
     let pool = connect_to_database(&database_url).await?;
 
     let port = env::var("PORT").unwrap_or_else(|_| "8080".to_string());
     let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}"))
         .await
         .unwrap();
+    println!("{LISTENING_ON}http://{}", listener.local_addr().unwrap());
+
     axum::serve(
         listener,
-        server::app(pool, application_url, auth_provider_url),
+        server::app(
+            pool,
+            application_url,
+            auth_provider_url,
+            visitor_address_header,
+        ),
     )
     .await
     .unwrap();
