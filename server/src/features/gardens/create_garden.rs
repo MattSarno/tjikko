@@ -21,7 +21,7 @@ pub struct NewGarden {
 pub struct Garden {
     name: String,
     growing_season: GrowingSeason,
-    first_season: Season,
+    seasons: Vec<Season>,
 }
 
 #[derive(Deserialize)]
@@ -43,6 +43,6 @@ pub async fn create_garden(Json(new): Json<NewGarden>) -> Result<Json<Garden>, G
     Ok(Json(Garden {
         name,
         growing_season,
-        first_season,
+        seasons: vec![first_season],
     }))
 }
