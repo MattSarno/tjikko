@@ -8,7 +8,10 @@ use axum_extra::extract::CookieJar;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
-use super::{SignInLimits, possible_email::is_possible_email, start_session};
+use super::{
+    SignInLimits, end_session, possible_email::is_possible_email, session_id::SessionId,
+    start_session,
+};
 use crate::features::sign_in_codes::{CodeCheck, SignInCodes};
 
 #[derive(Serialize)]
@@ -33,6 +36,7 @@ struct BadCode {
 pub async fn sign_in(
     State((pool, limits, codes)): State<(PgPool, SignInLimits, SignInCodes)>,
     headers: HeaderMap,
+    cookies: CookieJar,
     Json(request): Json<SignInRequest>,
 ) -> response::Result<(StatusCode, CookieJar)> {
     if !is_possible_email(&request.email) {
@@ -51,6 +55,13 @@ pub async fn sign_in(
         CodeCheck::Unavailable => return Err(StatusCode::BAD_GATEWAY.into()),
     };
 
+    if let Some(previous) = SessionId::from_cookies(&cookies) {
+        end_session(&pool, &previous).await.map_err(|error| {
+            eprintln!("Could not end the previous session.\n{error}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    }
+
     let session_id = start_session(&pool, &user.auth_provider_id, &user.email)
         .await
         .map_err(|error| {
@@ -58,8 +69,8 @@ pub async fn sign_in(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
 
-    let cookies = CookieJar::new().add(session_id.to_cookie());
-    Ok((StatusCode::NO_CONTENT, cookies))
+    let with_session = CookieJar::new().add(session_id.to_cookie());
+    Ok((StatusCode::NO_CONTENT, with_session))
 }
 
 fn bad_code(reason: BadCodeReason) -> ErrorResponse {

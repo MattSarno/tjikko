@@ -1,5 +1,6 @@
 mod ask_for_code;
 mod current_user;
+mod end_session;
 mod get_session;
 mod possible_email;
 mod resume_session;
@@ -13,6 +14,7 @@ mod start_session;
 mod visitor;
 
 use ask_for_code::ask_for_code;
+use end_session::end_session;
 use get_session::get_session;
 use resume_session::{User, resume_session};
 use sign_in::sign_in;
