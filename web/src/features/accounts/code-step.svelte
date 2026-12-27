@@ -73,6 +73,7 @@
     progress = { status: "sending" };
 
     const result = await sendCode(email);
+    nextCodeAt = result.retryAt;
 
     if (result.status === "sent") {
       code = "";
@@ -82,10 +83,8 @@
       field.select();
     } else if (result.status === "too-many-codes") {
       progress = { status: "sending-limited" };
-      nextCodeAt = result.retryAt;
     } else {
       progress = { status: "sending-failed" };
-      nextCodeAt = result.retryAt;
     }
   }
 

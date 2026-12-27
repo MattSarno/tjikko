@@ -6,13 +6,13 @@ const BAD_CODE_REASONS = ["wrong", "expired", "too-many-tries"] as const;
 
 export type BadCodeReason = (typeof BAD_CODE_REASONS)[number];
 
-export type SignIn =
+export type SignInResult =
   | { status: "signed-in" }
   | { status: "bad-code"; reason: BadCodeReason }
   | { status: "limited"; retryAt: number | null }
   | { status: "unavailable" };
 
-export async function signIn(email: string, code: string): Promise<SignIn> {
+export async function signIn(email: string, code: string): Promise<SignInResult> {
   const posted = await postJson(SESSION_ADDRESS, { email, code });
 
   if (posted.status === "unavailable") return { status: "unavailable" };
@@ -25,7 +25,7 @@ export async function signIn(email: string, code: string): Promise<SignIn> {
   return { status: "signed-in" };
 }
 
-async function readBadCode(response: Response): Promise<SignIn> {
+async function readBadCode(response: Response): Promise<SignInResult> {
   try {
     const body: unknown = await response.json();
     if (!hasBadCodeReason(body)) return { status: "unavailable" };

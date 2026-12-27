@@ -5,12 +5,12 @@ const SIGN_IN_CODES_ADDRESS = "/api/sign-in-codes";
 
 export type SentCode = { status: "sent"; codeLength: number; retryAt: number | null };
 
-export type SendCode =
+export type SendCodeResult =
   | SentCode
   | { status: "too-many-codes"; retryAt: number | null }
   | { status: "unavailable"; retryAt: number | null };
 
-export async function sendCode(email: string): Promise<SendCode> {
+export async function sendCode(email: string): Promise<SendCodeResult> {
   const posted = await postJson(SIGN_IN_CODES_ADDRESS, { email });
 
   if (posted.status === "unavailable") return { status: "unavailable", retryAt: null };

@@ -1,12 +1,12 @@
 <script lang="ts">
   import { Button, Field } from "../design-system";
   import RetryAlert from "./retry-alert.svelte";
-  import { sendCode, type SendCode, type SentCode } from "./sign-in-codes";
+  import { sendCode, type SendCodeResult, type SentCode } from "./sign-in-codes";
 
   type Progress =
     | { status: "ready" }
     | { status: "sending" }
-    | Exclude<SendCode, SentCode>;
+    | Exclude<SendCodeResult, SentCode>;
 
   type Props = { email: string; onsent: (code: SentCode) => void };
 
@@ -18,12 +18,12 @@
     event.preventDefault();
     progress = { status: "sending" };
 
-    const code = await sendCode(email);
+    const result = await sendCode(email);
 
-    if (code.status === "sent") {
-      onsent(code);
+    if (result.status === "sent") {
+      onsent(result);
     } else {
-      progress = code;
+      progress = result;
     }
   }
 </script>
