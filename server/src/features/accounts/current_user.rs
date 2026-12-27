@@ -5,7 +5,7 @@ use axum::{
 use axum_extra::extract::CookieJar;
 use sqlx::PgPool;
 
-use super::{User, find_user, session_id::SessionId};
+use super::{User, resume_session, session_id::SessionId};
 
 pub struct CurrentUser(pub User);
 
@@ -18,7 +18,7 @@ impl FromRequestParts<PgPool> for CurrentUser {
             return Err(StatusCode::UNAUTHORIZED);
         };
 
-        match find_user(pool, &session_id).await {
+        match resume_session(pool, &session_id).await {
             Ok(Some(user)) => Ok(Self(user)),
             Ok(None) => Err(StatusCode::UNAUTHORIZED),
             Err(error) => {

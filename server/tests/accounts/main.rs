@@ -5,6 +5,7 @@ mod limits;
 mod pretend_neon;
 mod response_storage;
 mod running_server;
+mod session_expiry;
 mod sign_in_with_code;
 mod sign_out;
 mod start_session;

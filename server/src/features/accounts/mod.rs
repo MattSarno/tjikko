@@ -1,8 +1,8 @@
 mod ask_for_code;
 mod current_user;
-mod find_user;
 mod get_session;
 mod possible_email;
+mod resume_session;
 mod routes;
 mod session_id;
 mod sign_in;
@@ -13,8 +13,8 @@ mod start_session;
 mod visitor;
 
 use ask_for_code::ask_for_code;
-use find_user::{User, find_user};
 use get_session::get_session;
+use resume_session::{User, resume_session};
 use sign_in::sign_in;
 use sign_in_limits::SignInLimits;
 use sign_out::sign_out;

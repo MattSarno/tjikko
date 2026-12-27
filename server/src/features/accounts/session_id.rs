@@ -1,10 +1,16 @@
+use std::time::Duration;
+
 use axum_extra::extract::{
     CookieJar,
     cookie::{Cookie, SameSite},
 };
 use sha2::{Digest, Sha256};
 
+pub const LONGEST_TIME_AWAY_DAYS: i32 = 30;
+pub const LONGEST_SESSION_DAYS: i32 = 365;
+
 const SESSION_COOKIE: &str = "__Host-session";
+const COOKIE_LIFETIME: Duration = Duration::from_secs(LONGEST_SESSION_DAYS as u64 * 24 * 60 * 60);
 
 pub struct SessionId(String);
 
@@ -32,6 +38,7 @@ impl SessionId {
             .http_only(true)
             .secure(true)
             .same_site(SameSite::Lax)
+            .max_age(COOKIE_LIFETIME.try_into().expect("a year fits in a cookie"))
             .build()
     }
 

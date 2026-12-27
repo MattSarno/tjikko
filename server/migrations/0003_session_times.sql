@@ -1,0 +1,3 @@
+ALTER TABLE sessions
+    ADD COLUMN started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ADD COLUMN last_used_at TIMESTAMPTZ NOT NULL DEFAULT now();

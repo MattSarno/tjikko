@@ -54,6 +54,17 @@ async fn session_cookie_is_locked_down(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn browser_keeps_session_for_a_year(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    let cookie = session_cookie(&response).expect("no session cookie was set");
+    let a_year = format!("Max-Age={}", 365 * 24 * 60 * 60);
+    assert!(cookie.split("; ").any(|rule| rule == a_year), "{cookie}");
+}
+
+#[sqlx::test]
 async fn wrong_code_does_not_sign_in(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
