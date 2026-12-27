@@ -1,10 +1,13 @@
 use axum::{
-    http::{HeaderMap, StatusCode, header::RETRY_AFTER},
+    http::{HeaderMap, HeaderName, StatusCode, header::RETRY_AFTER},
     response::{IntoResponse, Response},
 };
 use sqlx::PgPool;
 
-use super::{sign_in_attempts::save_unless_limited, visitor::identify_visitor};
+use super::{
+    sign_in_attempts::{Attempt, save_unless_limited},
+    visitor::identify_visitor,
+};
 
 pub const LONGEST_LIMIT: f64 = DAY;
 
@@ -30,6 +33,8 @@ const DAY: f64 = 24.0 * HOUR;
 const HOUR: f64 = 60.0 * MINUTE;
 const MINUTE: f64 = 60.0;
 
+pub type RetryAfter = [(HeaderName, String); 1];
+
 pub enum CountedBy {
     Email,
     Visitor,
@@ -45,8 +50,7 @@ impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
         match self {
             Self::TooMany { wait_seconds } => {
-                let wait = (wait_seconds.ceil() as u64).to_string();
-                (StatusCode::TOO_MANY_REQUESTS, [(RETRY_AFTER, wait)]).into_response()
+                (StatusCode::TOO_MANY_REQUESTS, retry_after(wait_seconds)).into_response()
             }
             Self::CouldNotCount => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
         }
@@ -71,12 +75,14 @@ impl SignInLimits {
         &self,
         email: &str,
         headers: &HeaderMap,
-    ) -> Result<(), Refusal> {
-        self.count(&ASK_FOR_CODE, email, headers).await
+    ) -> Result<Option<RetryAfter>, Refusal> {
+        let next_wait_seconds = self.count(&ASK_FOR_CODE, email, headers).await?;
+        Ok(next_wait_seconds.map(retry_after))
     }
 
     pub async fn count_code_try(&self, email: &str, headers: &HeaderMap) -> Result<(), Refusal> {
-        self.count(&TRY_CODE, email, headers).await
+        self.count(&TRY_CODE, email, headers).await?;
+        Ok(())
     }
 
     async fn count(
@@ -84,20 +90,20 @@ impl SignInLimits {
         action: &Action,
         email: &str,
         headers: &HeaderMap,
-    ) -> Result<(), Refusal> {
+    ) -> Result<Option<f64>, Refusal> {
         let email = email.to_lowercase();
         let visitor = identify_visitor(headers, self.visitor_address_header.as_deref());
 
-        let wait = save_unless_limited(&self.pool, action, &email, &visitor)
+        let attempt = save_unless_limited(&self.pool, action, &email, &visitor)
             .await
             .map_err(|error| {
                 eprintln!("Could not count a sign-in attempt.\n{error}");
                 Refusal::CouldNotCount
             })?;
 
-        match wait {
-            Some(wait_seconds) => Err(Refusal::TooMany { wait_seconds }),
-            None => Ok(()),
+        match attempt {
+            Attempt::Saved { next_wait_seconds } => Ok(next_wait_seconds),
+            Attempt::Limited { wait_seconds } => Err(Refusal::TooMany { wait_seconds }),
         }
     }
 }
@@ -121,4 +127,8 @@ impl Limit {
             seconds,
         }
     }
+}
+
+fn retry_after(wait_seconds: f64) -> RetryAfter {
+    [(RETRY_AFTER, (wait_seconds.ceil() as u64).to_string())]
 }
