@@ -1,18 +1,18 @@
 :root {
   color-scheme: light dark;
 
-  --background: light-dark(#f2f6f3, #0e1511);
-  --surface: light-dark(#ffffff, #16201a);
-  --text: light-dark(#16231c, #e2ebe5);
-  --muted-text: light-dark(#56675d, #9aaba1);
-  --line: light-dark(#d3ddd6, #2a3a31);
-  --hover-background: light-dark(#e9f0eb, #223028);
-  --accent: light-dark(#2c6a4d, #7dc39e);
-  --accent-hover: light-dark(#1f5039, #a3dabd);
-  --on-accent: light-dark(#ffffff, #0c1a12);
-  --banner-background: light-dark(#1d4a36, #1a3628);
-  --on-banner: light-dark(#e8f2ec, #dcebe2);
-  --error: light-dark(#9a3a1c, #f2a789);
+  --background: light-dark(#f3e9d2, #3a2e25);
+  --surface: light-dark(#fdf7e7, #493b30);
+  --text: light-dark(#3b2a1e, #f3e6cd);
+  --muted-text: light-dark(#6f5a48, #c9b599);
+  --line: light-dark(#dccdb0, #64523f);
+  --hover-background: light-dark(#eadfc3, #574739);
+  --accent: light-dark(#1c7145, #7fd69a);
+  --accent-hover: light-dark(#155a36, #a0e6b5);
+  --on-accent: light-dark(#f5fff8, #10291f);
+  --banner-background: light-dark(#5b3f2b, #2a2019);
+  --on-banner: light-dark(#f8ecd4, #f3e6cd);
+  --error: light-dark(#a8412a, #f0a183);
 
   --font: system-ui, sans-serif;
   --small-font-size: 0.875rem;
@@ -29,6 +29,12 @@
   --border-width: 1px;
   --control-radius: 0.625rem;
   --card-radius: 1rem;
+
+  --ink: light-dark(#3b2a1e, #17100b);
+  --chunky-outline: 2px;
+  --chunky-shadow:
+    1px 1px 0 var(--ink), 2px 2px 0 var(--ink), 3px 3px 0 var(--ink), 4px 4px 0 var(--ink),
+    5px 5px 0 var(--ink);
 
   --disabled-opacity: 0.5;
 }
