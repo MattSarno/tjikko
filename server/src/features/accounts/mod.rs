@@ -1,10 +1,13 @@
 mod ask_for_code;
+mod browser_id;
+mod code_requests;
 mod current_user;
 mod end_session;
 mod get_session;
 mod possible_email;
 mod resume_session;
 mod routes;
+mod secret;
 mod session_id;
 mod sign_in;
 mod sign_in_attempts;

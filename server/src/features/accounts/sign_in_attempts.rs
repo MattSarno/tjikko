@@ -1,6 +1,6 @@
 use sqlx::{PgPool, PgTransaction};
 
-use super::sign_in_limits::{Action, CountedBy, LONGEST_LIMIT, Limit};
+use super::sign_in_limits::{ASK_FOR_CODE, Action, CountedBy, LONGEST_LIMIT, Limit};
 
 const REUSE_QUERY_PLAN: bool = false;
 
@@ -22,20 +22,6 @@ pub async fn save_unless_limited(
 
     make_others_wait_their_turn(&mut transaction).await?;
     save_if_still_allowed(transaction, action, email, visitor).await
-}
-
-pub async fn delete_attempts(
-    pool: &PgPool,
-    action: &Action,
-    email: &str,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM sign_in_attempts WHERE action = $1 AND email = $2")
-        .bind(action.name)
-        .bind(email)
-        .execute(pool)
-        .await?;
-
-    Ok(())
 }
 
 async fn make_others_wait_their_turn(
@@ -91,10 +77,12 @@ async fn wait_for(
     visitor: &str,
 ) -> Result<Option<f64>, sqlx::Error> {
     let (only_email, only_visitor) = match limit.counted_by {
-        CountedBy::Email => (Some(email), None),
+        CountedBy::Email | CountedBy::Code => (Some(email), None),
         CountedBy::Visitor => (None, Some(visitor)),
         CountedBy::Everyone => (None, None),
     };
+
+    let only_since_asking = matches!(limit.counted_by, CountedBy::Code);
 
     let age_of_oldest_counted: Option<f64> = sqlx::query_scalar(
         "SELECT extract(epoch FROM now() - made_at)::float8
@@ -102,6 +90,9 @@ async fn wait_for(
          WHERE action = $1
            AND ($2::text IS NULL OR email = $2)
            AND ($3::text IS NULL OR visitor = $3)
+           AND (NOT $5 OR made_at >= (
+               SELECT max(made_at) FROM sign_in_attempts WHERE action = $6 AND email = $2
+           ))
          ORDER BY made_at DESC
          OFFSET $4
          LIMIT 1",
@@ -110,6 +101,8 @@ async fn wait_for(
     .bind(only_email)
     .bind(only_visitor)
     .bind(limit.attempts - 1)
+    .bind(only_since_asking)
+    .bind(ASK_FOR_CODE.name)
     .persistent(REUSE_QUERY_PLAN)
     .fetch_optional(&mut **transaction)
     .await?;

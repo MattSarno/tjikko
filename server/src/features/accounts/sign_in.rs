@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 use super::{
-    SignInLimits, end_session, possible_email::is_possible_email, session_id::SessionId,
-    start_session,
+    SignInLimits, browser_id::BrowserId, code_requests::is_latest_browser_to_ask, end_session,
+    possible_email::is_possible_email, session_id::SessionId, start_session,
 };
 use crate::features::sign_in_codes::{CodeCheck, SignInCodes};
 
@@ -43,6 +43,10 @@ pub async fn sign_in(
         return Err(StatusCode::BAD_REQUEST.into());
     }
 
+    if !asked_for_code(&pool, &request.email, &cookies).await? {
+        return Err(bad_code(BadCodeReason::Expired));
+    }
+
     limits.count_code_try(&request.email, &headers).await?;
 
     let user = match codes.verify(&request.email, &request.code).await {
@@ -69,10 +73,25 @@ pub async fn sign_in(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
 
-    limits.forget_code_tries(&request.email).await;
-
     let with_session = CookieJar::new().add(session_id.to_cookie());
     Ok((StatusCode::NO_CONTENT, with_session))
+}
+
+async fn asked_for_code(
+    pool: &PgPool,
+    email: &str,
+    cookies: &CookieJar,
+) -> Result<bool, StatusCode> {
+    let Some(browser_id) = BrowserId::from_cookies(cookies) else {
+        return Ok(false);
+    };
+
+    is_latest_browser_to_ask(pool, email, &browser_id)
+        .await
+        .map_err(|error| {
+            eprintln!("Could not check which browser asked for a code.\n{error}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })
 }
 
 fn bad_code(reason: BadCodeReason) -> ErrorResponse {
