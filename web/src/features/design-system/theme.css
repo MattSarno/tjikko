@@ -35,6 +35,7 @@
   --chunky-shadow:
     1px 1px 0 var(--ink), 2px 2px 0 var(--ink), 3px 3px 0 var(--ink), 4px 4px 0 var(--ink),
     5px 5px 0 var(--ink);
+  --small-chunky-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink), 3px 3px 0 var(--ink);
 
   --disabled-opacity: 0.5;
 }
@@ -45,6 +46,19 @@ body {
   color: var(--text);
   font-family: var(--font);
   line-height: 1.5;
+}
+
+input,
+select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--small-space);
+  border: var(--chunky-outline) solid var(--ink);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  box-shadow: var(--small-chunky-shadow);
+  color: var(--text);
+  font: inherit;
 }
 
 :focus-visible {

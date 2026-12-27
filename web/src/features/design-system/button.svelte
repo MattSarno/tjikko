@@ -18,14 +18,22 @@
   a,
   button {
     box-sizing: border-box;
+    display: inline-block;
     padding: var(--small-space) var(--medium-space);
-    border: var(--border-width) solid transparent;
+    border: var(--chunky-outline) solid var(--ink);
     border-radius: var(--control-radius);
+    box-shadow: var(--small-chunky-shadow);
     font: inherit;
     font-weight: var(--bold);
     text-align: center;
     text-decoration: none;
     cursor: pointer;
+  }
+
+  a:active,
+  button:active:not(:disabled) {
+    transform: translate(3px, 3px);
+    box-shadow: none;
   }
 
   .primary {
@@ -38,13 +46,12 @@
   }
 
   .quiet {
-    border-color: var(--line);
     background: var(--surface);
     color: var(--text);
   }
 
   .quiet:hover:not(:disabled) {
-    border-color: var(--muted-text);
+    background: var(--hover-background);
   }
 
   button:disabled {

@@ -64,17 +64,6 @@
     font-weight: var(--bold);
   }
 
-  input {
-    box-sizing: border-box;
-    width: 100%;
-    padding: var(--small-space) var(--medium-space);
-    border: var(--border-width) solid var(--muted-text);
-    border-radius: var(--control-radius);
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
-  }
-
   input[aria-invalid="true"] {
     border-color: var(--error);
   }
