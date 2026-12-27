@@ -44,15 +44,15 @@ async fn longest_wait(
     email: &str,
     visitor: &str,
 ) -> Result<Option<f64>, sqlx::Error> {
-    let mut longest_wait = None;
+    let mut longest = None;
     for limit in action.limits {
         let wait = wait_for(transaction, action, limit, email, visitor).await?;
-        if wait > longest_wait {
-            longest_wait = wait;
+        if wait > longest {
+            longest = wait;
         }
     }
 
-    Ok(longest_wait)
+    Ok(longest)
 }
 
 async fn wait_for(
