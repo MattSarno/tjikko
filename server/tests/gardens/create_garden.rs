@@ -90,7 +90,7 @@ async fn garden_can_be_created_on_leap_day() {
 
 #[tokio::test]
 async fn today_must_be_a_real_date() {
-    for today in ["", "2027-02-29"] {
+    for today in ["", "2027-02-29", "1999-12-31", "9999-01-01"] {
         let response = create_garden("Backyard", SUMMER, today).await;
         assert_refused(response, "today-not-allowed").await;
     }
