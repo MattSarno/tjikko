@@ -5,10 +5,12 @@ use super::{
     garden_error::GardenError,
 };
 
-#[derive(Serialize)]
+#[derive(Serialize, sqlx::FromRow)]
 pub struct GrowingSeason {
-    start: MonthDay,
-    end: MonthDay,
+    #[sqlx(rename = "growing_season_start", try_from = "String")]
+    pub start: MonthDay,
+    #[sqlx(rename = "growing_season_end", try_from = "String")]
+    pub end: MonthDay,
 }
 
 impl GrowingSeason {
@@ -48,8 +50,10 @@ impl GrowingSeason {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, sqlx::FromRow)]
 pub struct Season {
-    start: Date,
-    end: Date,
+    #[sqlx(rename = "starts_on", try_from = "String")]
+    pub start: Date,
+    #[sqlx(rename = "ends_on", try_from = "String")]
+    pub end: Date,
 }
