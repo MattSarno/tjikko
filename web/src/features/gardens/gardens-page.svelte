@@ -6,6 +6,8 @@
   let saved = $state.raw(savedGarden());
 </script>
 
+<svelte:window onstorage={() => (saved = savedGarden())} />
+
 {#if saved.status === "found"}
   <YourGardens garden={saved.garden} />
 {:else}

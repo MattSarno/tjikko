@@ -6,7 +6,7 @@
   import PacketBack from "./packet-back.svelte";
   import SeasonDate from "./season-date.svelte";
 
-  type Failure = Exclude<CreateGardenResult, { status: "created" }>;
+  type Failure = Exclude<CreateGardenResult, { garden: Garden }>;
   type Progress = { status: "ready" } | { status: "saving" } | Failure;
   type Props = { oncreated: (garden: Garden) => void; oncancel: () => void };
 
@@ -38,7 +38,7 @@
     progress = { status: "saving" };
     const result = await createGarden({ name, growingSeason: { start, end } }, new Date());
 
-    if (result.status === "created") {
+    if ("garden" in result) {
       oncreated(result.garden);
     } else {
       progress = result;
@@ -80,7 +80,14 @@
       {/if}
     </fieldset>
     <div class="actions">
-      <Button type="button" variant="quiet" onclick={oncancel}>Cancel</Button>
+      <Button
+        type="button"
+        variant="quiet"
+        disabled={progress.status === "saving"}
+        onclick={oncancel}
+      >
+        Cancel
+      </Button>
       <Button type="submit" disabled={progress.status === "saving"}>
         {progress.status === "saving" ? "Saving…" : "Save garden"}
       </Button>

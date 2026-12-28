@@ -1,6 +1,6 @@
 import { postJson } from "../http";
 import { isGarden, type Garden, type NewGarden } from "./garden";
-import { saveGarden } from "./saved-garden";
+import { savedGarden, saveGarden } from "./saved-garden";
 
 const GARDENS_ADDRESS = "/api/gardens";
 
@@ -18,6 +18,7 @@ export type GardenProblem = (typeof GARDEN_PROBLEMS)[number];
 
 export type CreateGardenResult =
   | { status: "created"; garden: Garden }
+  | { status: "already-saved"; garden: Garden }
   | { status: "refused"; problem: GardenProblem }
   | { status: "limited" }
   | { status: "unavailable" }
@@ -65,6 +66,9 @@ async function keepGarden(response: Response): Promise<CreateGardenResult> {
   try {
     const garden: unknown = await response.json();
     if (!isGarden(garden)) return { status: "unavailable" };
+
+    const saved = savedGarden();
+    if (saved.status === "found") return { status: "already-saved", garden: saved.garden };
 
     const { status } = saveGarden(garden);
     return status === "saved" ? { status: "created", garden } : { status };

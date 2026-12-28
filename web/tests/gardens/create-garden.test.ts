@@ -80,6 +80,18 @@ test("garden is only saved once the server accepts it", async () => {
   expect(savedGarden(), "offline").toEqual({ status: "none" });
 });
 
+test("saved garden is never replaced by a new one", async () => {
+  const { createGarden, savedGarden } = await openPage();
+  serverAnswers(Response.json(GARDEN));
+  await createGarden(NEW_GARDEN, NOON);
+
+  serverAnswers(Response.json({ ...GARDEN, name: "Patio" }));
+  const result = await createGarden({ ...NEW_GARDEN, name: "Patio" }, NOON);
+
+  expect(savedGarden()).toEqual({ status: "found", garden: GARDEN });
+  expect(result).toEqual({ status: "already-saved", garden: GARDEN });
+});
+
 test("gardener is told when their browser cannot save", async () => {
   serverAnswers(Response.json(GARDEN));
   vi.stubGlobal("localStorage", blockedStorage());
