@@ -4,6 +4,7 @@
   import type { Garden } from "./garden";
   import MonthSquares from "./month-squares.svelte";
   import PacketBack from "./packet-back.svelte";
+  import { pressedEscape } from "./pressed-escape";
   import SeasonDate from "./season-date.svelte";
 
   type Failure = Exclude<CreateGardenResult, { garden: Garden }>;
@@ -45,6 +46,10 @@
     }
   }
 
+  function cancelWithEscape(event: KeyboardEvent) {
+    if (pressedEscape(event) && progress.status !== "saving") oncancel();
+  }
+
   function failureMessage(failure: Failure): string {
     switch (failure.status) {
       case "refused":
@@ -58,6 +63,8 @@
     }
   }
 </script>
+
+<svelte:window onkeydown={cancelWithEscape} />
 
 <PacketBack>
   <form onsubmit={submit}>

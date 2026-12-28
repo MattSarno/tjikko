@@ -49,6 +49,8 @@
   }
 
   async function cancel() {
+    if (isCancelling || turned.current < 1) return;
+
     isCancelling = true;
     await turned.set(0);
 

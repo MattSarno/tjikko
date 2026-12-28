@@ -8,6 +8,7 @@
   import type { Garden } from "./garden";
   import GardenFront from "./garden-front.svelte";
   import GardenPacket from "./garden-packet.svelte";
+  import { pressedEscape } from "./pressed-escape";
 
   type Props = { garden: Garden; card: HTMLElement; tilt: number; onclose: () => void };
 
@@ -59,9 +60,7 @@
   }
 
   function closeWithEscape(event: KeyboardEvent) {
-    const isMenuOpen = document.querySelector(":popover-open") !== null;
-
-    if (event.key === "Escape" && !isMenuOpen) close();
+    if (pressedEscape(event)) close();
   }
 </script>
 
