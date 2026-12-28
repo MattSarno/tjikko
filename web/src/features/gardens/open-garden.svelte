@@ -9,9 +9,9 @@
   import GardenFront from "./garden-front.svelte";
   import GardenPacket from "./garden-packet.svelte";
 
-  type Props = { garden: Garden; card: HTMLElement; onclose: () => void };
+  type Props = { garden: Garden; card: HTMLElement; tilt: number; onclose: () => void };
 
-  let { garden, card, onclose }: Props = $props();
+  let { garden, card, tilt, onclose }: Props = $props();
 
   let page: HTMLElement;
   let place: HTMLElement;
@@ -38,9 +38,9 @@
     const placeArea = place.getBoundingClientRect();
 
     fromCard = {
-      x: cardArea.left - placeArea.left,
-      y: cardArea.top - placeArea.top,
-      width: cardArea.width,
+      x: cardArea.left + (cardArea.width - card.offsetWidth) / 2 - placeArea.left,
+      y: cardArea.top + (cardArea.height - card.offsetHeight) / 2 - placeArea.top,
+      width: card.offsetWidth,
     };
     fullWidth = placeArea.width;
   }
@@ -82,7 +82,7 @@
       class="packet"
       style:width={isGrowing ? `${between(fromCard.width, fullWidth)}px` : null}
       style:transform={isGrowing
-        ? `translate(${between(fromCard.x, 0)}px, ${between(fromCard.y, 0)}px)`
+        ? `translate(${between(fromCard.x, 0)}px, ${between(fromCard.y, 0)}px) rotate(${between(tilt, 0)}deg)`
         : null}
     >
       <FlippingPacket turned={turned.current}>

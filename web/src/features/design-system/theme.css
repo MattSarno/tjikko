@@ -13,6 +13,8 @@
   --banner-background: light-dark(#5b3f2b, #2a2019);
   --on-banner: light-dark(#f8ecd4, #f3e6cd);
   --error: light-dark(#a8412a, #f0a183);
+  --wood: light-dark(#d2a271, #7a5437);
+  --wood-gap: light-dark(#94663d, #3d281a);
 
   --font: system-ui, sans-serif;
   --small-font-size: 0.875rem;

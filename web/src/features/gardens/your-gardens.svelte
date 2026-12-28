@@ -1,9 +1,12 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { Hint } from "../design-system";
+  import { Card, Hint } from "../design-system";
   import type { Garden } from "./garden";
   import GardenFront from "./garden-front.svelte";
   import OpenGarden from "./open-garden.svelte";
+  import PottingBench from "./potting-bench.svelte";
+
+  const TILT = -4;
 
   let { garden }: { garden: Garden } = $props();
 
@@ -19,31 +22,44 @@
 </script>
 
 <section inert={isOpen}>
-  <h1>Your gardens</h1>
-  <button bind:this={card} class:hidden={isOpen} type="button" onclick={() => (isOpen = true)}>
-    <GardenFront {garden} />
-  </button>
-  <Hint>Saved in this browser.</Hint>
+  <PottingBench>
+    <div class="label">
+      <Card>
+        <div>
+          <h1>Your gardens</h1>
+          <Hint>Saved in this browser.</Hint>
+        </div>
+      </Card>
+    </div>
+    <button
+      bind:this={card}
+      class:hidden={isOpen}
+      type="button"
+      style:rotate="{TILT}deg"
+      onclick={() => (isOpen = true)}
+    >
+      <GardenFront {garden} />
+    </button>
+  </PottingBench>
 </section>
 
 {#if card && isOpen}
-  <OpenGarden {garden} {card} onclose={close} />
+  <OpenGarden {garden} {card} tilt={TILT} onclose={close} />
 {/if}
 
 <style>
-  section {
-    display: grid;
-    gap: var(--large-space);
-    max-width: 57rem;
-    margin: 0 auto;
+  .label {
+    rotate: -1.5deg;
+    text-align: center;
   }
 
   h1 {
     margin: 0;
+    font-size: var(--large-font-size);
   }
 
   button {
-    width: 14rem;
+    width: 13rem;
     padding: 0;
     border: 0;
     border-radius: var(--card-radius);
