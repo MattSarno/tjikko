@@ -32,7 +32,7 @@
 
   a:active,
   button:active:not(:disabled) {
-    transform: translate(3px, 3px);
+    transform: var(--press-in);
     box-shadow: none;
   }
 

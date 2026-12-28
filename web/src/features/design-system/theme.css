@@ -37,6 +37,9 @@
     5px 5px 0 var(--ink);
   --small-chunky-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink), 3px 3px 0 var(--ink);
 
+  --press-in: translate(3px, 3px);
+  --pressed-chunky-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink);
+
   --disabled-opacity: 0.5;
 }
 

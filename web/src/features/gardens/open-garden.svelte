@@ -1,0 +1,138 @@
+<script lang="ts">
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import { onMount } from "svelte";
+  import { cubicInOut } from "svelte/easing";
+  import { Tween, prefersReducedMotion } from "svelte/motion";
+  import { Button } from "../design-system";
+  import FlippingPacket from "./flipping-packet.svelte";
+  import type { Garden } from "./garden";
+  import GardenFront from "./garden-front.svelte";
+  import GardenPacket from "./garden-packet.svelte";
+
+  type Props = { garden: Garden; card: HTMLElement; onclose: () => void };
+
+  let { garden, card, onclose }: Props = $props();
+
+  let page: HTMLElement;
+  let place: HTMLElement;
+  let isClosing = false;
+
+  let fromCard = $state.raw({ x: 0, y: 0, width: 0 });
+  let fullWidth = $state(0);
+
+  const turned = new Tween(0, {
+    duration: prefersReducedMotion.current ? 0 : 700,
+    easing: cubicInOut,
+  });
+  const grown = $derived(Math.min(turned.current * 2, 1));
+  const isGrowing = $derived(grown < 1);
+
+  onMount(() => {
+    measure();
+    page.focus();
+    turned.set(1);
+  });
+
+  function measure() {
+    const cardArea = card.getBoundingClientRect();
+    const placeArea = place.getBoundingClientRect();
+
+    fromCard = {
+      x: cardArea.left - placeArea.left,
+      y: cardArea.top - placeArea.top,
+      width: cardArea.width,
+    };
+    fullWidth = placeArea.width;
+  }
+
+  function between(start: number, end: number): number {
+    return start + (end - start) * grown;
+  }
+
+  async function close() {
+    if (isClosing) return;
+    isClosing = true;
+
+    measure();
+    await turned.set(0);
+    onclose();
+  }
+
+  function closeWithEscape(event: KeyboardEvent) {
+    if (event.key === "Escape") close();
+  }
+</script>
+
+<svelte:window onkeydown={closeWithEscape} />
+
+<section
+  bind:this={page}
+  class:growing={isGrowing}
+  tabindex="-1"
+  aria-label={garden.name}
+  style:background="color-mix(in srgb, var(--background) {grown * 100}%, transparent)"
+>
+  <div class="back" class:hidden={isGrowing} style:opacity={turned.current * 2 - 1}>
+    <Button type="button" variant="quiet" onclick={close}>
+      <span><ArrowLeft size="1em" aria-hidden="true" /> Back</span>
+    </Button>
+  </div>
+  <div class="place" bind:this={place}>
+    <div
+      class="packet"
+      style:width={isGrowing ? `${between(fromCard.width, fullWidth)}px` : null}
+      style:transform={isGrowing
+        ? `translate(${between(fromCard.x, 0)}px, ${between(fromCard.y, 0)}px)`
+        : null}
+    >
+      <FlippingPacket turned={turned.current}>
+        {#snippet front()}
+          <GardenFront {garden} />
+        {/snippet}
+        {#snippet back()}
+          <GardenPacket {garden} />
+        {/snippet}
+      </FlippingPacket>
+    </div>
+  </div>
+</section>
+
+<style>
+  section {
+    position: fixed;
+    inset: var(--header-height) 0 0;
+    display: grid;
+    grid-template-rows: 1fr auto 1fr;
+    gap: var(--small-space);
+    padding: var(--medium-space);
+    overflow: auto;
+  }
+
+  section:focus {
+    outline: none;
+  }
+
+  .hidden {
+    visibility: hidden;
+  }
+
+  .back span {
+    display: flex;
+    align-items: center;
+    gap: var(--small-space);
+  }
+
+  .place {
+    justify-self: center;
+    width: min(21rem, 100%);
+    aspect-ratio: 3.25 / 4.5;
+  }
+
+  .growing {
+    overflow: hidden;
+  }
+
+  .growing .packet {
+    position: absolute;
+  }
+</style>
