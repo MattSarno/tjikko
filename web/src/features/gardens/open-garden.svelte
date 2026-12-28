@@ -124,7 +124,11 @@
 
   .place {
     justify-self: center;
-    width: min(var(--packet-width), 100%);
+    width: min(
+      var(--packet-width),
+      100%,
+      (100dvh - var(--header-height) - 8.5rem) * var(--packet-shape)
+    );
     aspect-ratio: var(--packet-shape);
   }
 
