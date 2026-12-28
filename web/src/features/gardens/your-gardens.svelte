@@ -59,7 +59,7 @@
   }
 
   button {
-    width: 13rem;
+    width: var(--small-packet-width);
     padding: 0;
     border: 0;
     border-radius: var(--card-radius);

@@ -67,6 +67,7 @@
 
 <section
   bind:this={page}
+  class="open-garden"
   class:growing={isGrowing}
   tabindex="-1"
   aria-label={garden.name}
@@ -98,13 +99,18 @@
 </section>
 
 <style>
+  :global(html:has(.open-garden)) {
+    overflow: hidden;
+  }
+
   section {
     position: fixed;
-    inset: var(--header-height) 0 0;
+    inset: 0;
     display: grid;
     grid-template-rows: 1fr auto 1fr;
     gap: var(--small-space);
     padding: var(--medium-space);
+    padding-top: calc(var(--header-height) + var(--medium-space));
     overflow: auto;
   }
 
@@ -127,7 +133,10 @@
     width: min(
       var(--packet-width),
       100%,
-      (100dvh - var(--header-height) - 8.5rem) * var(--packet-shape)
+      max(
+        var(--small-packet-width),
+        (100dvh - var(--header-height) - 8.5rem) * var(--packet-shape)
+      )
     );
     aspect-ratio: var(--packet-shape);
   }

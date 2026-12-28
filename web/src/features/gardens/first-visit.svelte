@@ -38,11 +38,10 @@
   });
 
   async function open() {
-    pageArea = { width: page.clientWidth, height: page.clientHeight };
     isCreating = true;
     await tick();
 
-    measurePacket();
+    measure();
     await shrunk.set(1);
     await turned.set(1, { delay: isInstant ? 0 : 350 });
 
@@ -53,7 +52,7 @@
     isCancelling = true;
     await turned.set(0);
 
-    measurePacket();
+    measure();
     await shrunk.set(0);
 
     isCreating = false;
@@ -62,8 +61,11 @@
     welcome?.querySelector("button")?.focus();
   }
 
-  function measurePacket() {
+  function measure() {
     if (!packetPicture) return;
+
+    const emptyPageHeight = parseFloat(getComputedStyle(page).minHeight);
+    pageArea = { width: page.clientWidth, height: emptyPageHeight };
 
     const { left, top } = page.getBoundingClientRect();
     const area = packetPicture.getBoundingClientRect();
@@ -137,6 +139,7 @@
     box-sizing: border-box;
     margin: calc(-1 * var(--large-space));
     padding: var(--large-space);
+    overflow: clip;
   }
 
   .packet,

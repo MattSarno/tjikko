@@ -1,5 +1,6 @@
 :root {
   color-scheme: light dark;
+  scroll-padding-top: var(--header-height);
 
   --background: light-dark(#f3e9d2, #3a2e25);
   --surface: light-dark(#fdf7e7, #493b30);
@@ -32,6 +33,7 @@
   --control-radius: 0.625rem;
   --card-radius: 1rem;
   --packet-width: 21rem;
+  --small-packet-width: 13rem;
   --packet-shape: 3.25 / 4.5;
 
   --ink: light-dark(#3b2a1e, #17100b);

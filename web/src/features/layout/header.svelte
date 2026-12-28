@@ -10,6 +10,9 @@
 
 <style>
   header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     box-sizing: border-box;
     min-height: var(--header-height);
     display: flex;
