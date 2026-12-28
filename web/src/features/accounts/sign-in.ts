@@ -1,4 +1,4 @@
-import { postJson } from "./post-json";
+import { postJson } from "../http";
 import { retryTime } from "./retry-time";
 import { SESSION_ADDRESS } from "./session";
 

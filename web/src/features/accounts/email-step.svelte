@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Field } from "../design-system";
+  import { Button, Field, Hint } from "../design-system";
   import RetryAlert from "./retry-alert.svelte";
   import { sendCode, type SendCodeResult, type SentCode } from "./sign-in-codes";
 
@@ -57,7 +57,7 @@
     {progress.status === "sending" ? "Sending…" : "Send code"}
   </Button>
 </form>
-<p>New here? Entering your email creates your account.</p>
+<Hint>New here? Entering your email creates your account.</Hint>
 
 <style>
   h1 {
@@ -67,11 +67,5 @@
   form {
     display: grid;
     gap: var(--medium-space);
-  }
-
-  p {
-    margin: 0;
-    color: var(--muted-text);
-    font-size: var(--small-font-size);
   }
 </style>

@@ -16,6 +16,11 @@ Tjikko is a web app with two parts: a server that owns the data and the logic, a
 - The server updates the database tables itself when it starts, so there is no separate step to run.
 - In development, Vite serves the web app and passes `/api` through to the server, so the browser only ever sees one address.
 
+## Gardens
+
+- The server checks every new garden and works out its first season.
+- Without an account, a garden is saved only in the browser. The server never keeps a copy.
+
 ## Accounts
 
 - People sign in with a code sent to their email ([why](adr/0001-emailed-codes.md)).

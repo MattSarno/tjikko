@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="290 -50 340 471">
+  <defs>
+    <g id="leaves-and-tomatoes">
+      <path
+        d="M0-26q-28 0-32-24q30 0 32 24M0-44q28-2 32-26q-30 2-32 26M0-70q-22 0-26-20q24 0 26 20"
+        fill="#4fa06f"
+      />
+      <circle cx="-14" cy="-38" r="8" fill="#d9502f" />
+      <circle cx="15" cy="-54" r="9" fill="#d9502f" />
+    </g>
+    <g id="short-plant">
+      <path d="M0 0C-3-30 4-60 0-92" fill="none" stroke="#2f7a4f" stroke-width="6" stroke-linecap="round" />
+      <path d="M0-90q-10-12 0-26q10 14 0 26" fill="#4fa06f" />
+      <use href="#leaves-and-tomatoes" />
+    </g>
+    <g id="tall-plant">
+      <path d="M0 0C-3-30 4-60 0-110" fill="none" stroke="#2f7a4f" stroke-width="6" stroke-linecap="round" />
+      <path d="M0-108q-10-12 0-26q10 14 0 26" fill="#4fa06f" />
+      <use href="#leaves-and-tomatoes" />
+    </g>
+  </defs>
+
+  <g id="sky">
+    <rect x="-1500" y="-1500" width="3800" height="3500" fill="#9fd3ea" />
+    <circle cx="585" cy="148" r="38" fill="#f6d06a" />
+  </g>
+
+  <g id="hills">
+    <path d="M-1500 250H0Q130 170 280 225T560 200T800 235H2300V2000H-1500Z" fill="#7fb58d" />
+    <path d="M-1500 300H0Q220 250 420 285T800 275H2300V2000H-1500Z" fill="#5c9c68" />
+  </g>
+
+  <g id="tree">
+    <path d="M250 300V190M250 235L222 205M250 222L280 192" stroke="#5a4130" stroke-width="11" stroke-linecap="round" />
+    <circle cx="222" cy="188" r="36" fill="#3f8455" />
+    <circle cx="278" cy="180" r="40" fill="#3f8455" />
+    <circle cx="250" cy="146" r="42" fill="#3f8455" />
+  </g>
+
+  <g id="plants">
+    <use href="#short-plant" x="330" y="352" />
+    <use href="#tall-plant" x="378" y="352" />
+    <use href="#short-plant" x="426" y="352" />
+    <use href="#tall-plant" x="474" y="352" />
+    <use href="#short-plant" x="522" y="352" />
+  </g>
+
+  <g id="planter">
+    <path d="M296 350H556L566 402H286Z" fill="#8a5f3e" />
+    <path d="M296 350H556V360H296Z" fill="#4a3223" />
+    <path d="M290 380H562" stroke="#6d4a2f" stroke-width="3" />
+  </g>
+</svg>

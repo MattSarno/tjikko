@@ -18,9 +18,11 @@
   a,
   button {
     box-sizing: border-box;
+    display: inline-block;
     padding: var(--small-space) var(--medium-space);
-    border: var(--border-width) solid transparent;
+    border: var(--chunky-outline) solid var(--ink);
     border-radius: var(--control-radius);
+    box-shadow: var(--small-chunky-shadow);
     font: inherit;
     font-weight: var(--bold);
     text-align: center;
@@ -28,9 +30,25 @@
     cursor: pointer;
   }
 
+  a:focus-visible,
+  button:focus-visible {
+    outline: var(--chunky-focus);
+    outline-offset: calc(-1 * var(--chunky-outline));
+  }
+
+  a:active,
+  button:active:not(:disabled) {
+    transform: var(--press-in);
+    box-shadow: none;
+  }
+
   .primary {
     background: var(--accent);
     color: var(--on-accent);
+  }
+
+  .primary:focus-visible {
+    outline-color: var(--peach);
   }
 
   .primary:hover:not(:disabled) {
@@ -38,13 +56,12 @@
   }
 
   .quiet {
-    border-color: var(--line);
     background: var(--surface);
     color: var(--text);
   }
 
   .quiet:hover:not(:disabled) {
-    border-color: var(--muted-text);
+    background: var(--hover-background);
   }
 
   button:disabled {

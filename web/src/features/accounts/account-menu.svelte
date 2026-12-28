@@ -53,7 +53,7 @@
 
   .menu {
     box-sizing: border-box;
-    position: absolute;
+    position: fixed;
     inset: var(--header-height) var(--large-space) auto auto;
     width: 18rem;
     max-width: calc(100% - 2 * var(--large-space));

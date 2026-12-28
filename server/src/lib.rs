@@ -8,7 +8,7 @@ use axum::{
 use sqlx::PgPool;
 
 use features::{
-    accounts, csrf_protection::refuse_other_websites, request_limits::limit_requests,
+    accounts, csrf_protection::refuse_other_websites, gardens, request_limits::limit_requests,
     response_storage::never_store, sign_in_codes::SignInCodes,
 };
 
@@ -29,6 +29,7 @@ pub fn app(
     let codes = SignInCodes::new(application_url.clone(), neon_url);
     let router =
         accounts::register_routes(router, pool.clone(), codes, visitor_address_header.clone());
+    let router = gardens::register_routes(router);
 
     limit_requests(router, visitor_address_header)
         .route("/health", get(health))
