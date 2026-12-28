@@ -11,8 +11,9 @@
     display: grid;
     gap: var(--medium-space);
     padding: var(--large-space);
-    border: var(--border-width) solid var(--line);
+    border: var(--chunky-outline) solid var(--ink);
     border-radius: var(--card-radius);
     background: var(--surface);
+    box-shadow: var(--chunky-shadow);
   }
 </style>
