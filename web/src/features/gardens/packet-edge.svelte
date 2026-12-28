@@ -13,7 +13,7 @@
     grid-template-columns: minmax(0, 1fr);
     width: 100%;
     height: 100%;
-    aspect-ratio: 3.25 / 4.5;
+    aspect-ratio: var(--packet-shape);
     padding: var(--chunky-outline);
     border-radius: var(--card-radius);
     background: var(--ink);

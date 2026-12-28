@@ -124,8 +124,8 @@
 
   .place {
     justify-self: center;
-    width: min(21rem, 100%);
-    aspect-ratio: 3.25 / 4.5;
+    width: min(var(--packet-width), 100%);
+    aspect-ratio: var(--packet-shape);
   }
 
   .growing {

@@ -63,11 +63,10 @@
   <form onsubmit={submit}>
     <Field
       label="Garden name"
-      placeholder="Backyard"
+      placeholder="New garden"
       autocomplete="off"
       maxlength={LONGEST_NAME}
       required
-      autofocus
       bind:value={name}
     />
     <fieldset aria-describedby={seasonHintId}>
