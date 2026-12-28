@@ -59,7 +59,9 @@
   }
 
   function closeWithEscape(event: KeyboardEvent) {
-    if (event.key === "Escape") close();
+    const isMenuOpen = document.querySelector(":popover-open") !== null;
+
+    if (event.key === "Escape" && !isMenuOpen) close();
   }
 </script>
 

@@ -30,6 +30,12 @@
     cursor: pointer;
   }
 
+  a:focus-visible,
+  button:focus-visible {
+    outline: var(--chunky-focus);
+    outline-offset: calc(-1 * var(--chunky-outline));
+  }
+
   a:active,
   button:active:not(:disabled) {
     transform: var(--press-in);
@@ -39,6 +45,10 @@
   .primary {
     background: var(--accent);
     color: var(--on-accent);
+  }
+
+  .primary:focus-visible {
+    outline-color: var(--peach);
   }
 
   .primary:hover:not(:disabled) {

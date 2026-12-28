@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import { Card, Hint } from "../design-system";
   import type { Garden } from "./garden";
   import GardenFront from "./garden-front.svelte";
@@ -8,10 +8,14 @@
 
   const TILT = -4;
 
-  let { garden }: { garden: Garden } = $props();
+  let { garden, isNew }: { garden: Garden; isNew: boolean } = $props();
 
   let card = $state<HTMLButtonElement>();
   let isOpen = $state(false);
+
+  onMount(() => {
+    if (isNew) card?.focus();
+  });
 
   async function close() {
     isOpen = false;
@@ -66,6 +70,12 @@
     background: none;
     font: inherit;
     cursor: pointer;
+  }
+
+  button:focus-visible {
+    outline: var(--chunky-focus);
+    outline-color: var(--on-banner);
+    outline-offset: calc(-1 * var(--chunky-outline));
   }
 
   button:hover {
