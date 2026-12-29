@@ -2,7 +2,7 @@ import { postJson } from "../http";
 import { isGarden, type Garden, type NewGarden } from "./garden";
 import { savedGarden, saveGarden } from "./saved-garden";
 
-const GARDENS_ADDRESS = "/api/gardens";
+export const GARDENS_ADDRESS = "/api/gardens";
 
 const GARDEN_PROBLEMS = [
   "name-missing",
