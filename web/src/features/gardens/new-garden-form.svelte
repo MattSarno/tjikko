@@ -67,6 +67,8 @@
         return PROBLEM_MESSAGES[failure.problem];
       case "limited":
         return "That's a lot of tries. Wait a minute, then try again.";
+      case "account-full":
+        return "Accounts currently only support one garden.";
       case "not-saved":
         return "Your browser is blocking Tjikko from saving your garden. Allow it, then try again.";
       case "unavailable":

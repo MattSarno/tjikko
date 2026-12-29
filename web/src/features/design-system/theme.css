@@ -15,12 +15,15 @@
   --on-banner: light-dark(#f8ecd4, #f3e6cd);
   --peach: #f0a183;
   --sky: #9fd3ea;
+  --sky-hover: color-mix(in srgb, var(--sky) 80%, var(--ink));
   --sun: #f6d06a;
   --leaf: #7fb58d;
+  --pink: #f59aa8;
   --warm-surface: light-dark(var(--peach), #8a4a36);
   --error: light-dark(#a8412a, var(--peach));
 
   --font: system-ui, sans-serif;
+  --tiny-font-size: 0.75rem;
   --small-font-size: 0.875rem;
   --large-font-size: 1.25rem;
   --huge-font-size: clamp(2.25rem, 6vw, 4rem);

@@ -11,3 +11,11 @@ pub struct Garden {
     pub growing_season: GrowingSeason,
     pub seasons: Vec<Season>,
 }
+
+impl Garden {
+    pub fn is_same_as(&self, other: &Self) -> bool {
+        self.name == other.name
+            && self.growing_season == other.growing_season
+            && self.seasons == other.seasons
+    }
+}

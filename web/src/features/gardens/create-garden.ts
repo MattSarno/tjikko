@@ -21,6 +21,7 @@ export type CreateGardenResult =
   | { status: "already-saved"; garden: Garden }
   | { status: "refused"; problem: GardenProblem }
   | { status: "limited" }
+  | { status: "account-full" }
   | { status: "unavailable" }
   | { status: "not-saved" };
 
@@ -29,6 +30,7 @@ export async function createGarden(newGarden: NewGarden, now: Date): Promise<Cre
 
   if (posted.status === "unavailable") return { status: "unavailable" };
   if (posted.response.status === 429) return { status: "limited" };
+  if (posted.response.status === 409) return { status: "account-full" };
   if (posted.response.status === 400) return readProblem(posted.response);
   if (!posted.response.ok) return { status: "unavailable" };
 

@@ -1,4 +1,5 @@
 import { postJson } from "../http";
+import { rememberJustSignedIn } from "./just-signed-in";
 import { rememberSignedIn } from "./may-be-signed-in";
 import { retryTime } from "./retry-time";
 import { SESSION_ADDRESS } from "./session";
@@ -24,6 +25,7 @@ export async function signIn(email: string, code: string): Promise<SignInResult>
   if (!posted.response.ok) return { status: "unavailable" };
 
   rememberSignedIn();
+  rememberJustSignedIn();
   return { status: "signed-in" };
 }
 

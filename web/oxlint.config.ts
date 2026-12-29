@@ -10,6 +10,7 @@ export default defineConfig({
     correctness: "error",
   },
   rules: {
+    "typescript/no-non-null-assertion": "error",
     "no-restricted-imports": ["error", { patterns: [intoFeature] }],
   },
   overrides: [

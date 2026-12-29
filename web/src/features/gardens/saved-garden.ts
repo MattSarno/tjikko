@@ -26,3 +26,11 @@ export function saveGarden(garden: Garden): SaveResult {
     return { status: "not-saved" };
   }
 }
+
+export function forgetGarden() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    return;
+  }
+}

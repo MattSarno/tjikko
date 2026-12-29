@@ -3,4 +3,7 @@ import App from "./app.svelte";
 import { changePagesWithoutReloading } from "./features/routing";
 
 changePagesWithoutReloading();
-mount(App, { target: document.getElementById("app")! });
+const target = document.getElementById("app");
+if (target === null) throw new Error("index.html is missing its #app element");
+
+mount(App, { target });
