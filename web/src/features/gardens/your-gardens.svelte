@@ -1,24 +1,21 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
-  import { Card, Hint } from "../design-system";
-  import type { Garden } from "./garden";
+  import { tick, untrack } from "svelte";
+  import { isInAccount, type Garden } from "./garden";
   import GardenFront from "./garden-front.svelte";
+  import GardensCard from "./gardens-card.svelte";
   import OpenGarden from "./open-garden.svelte";
-  import PottingBench from "./potting-bench.svelte";
 
   const TILT = -4;
 
   let { garden, isNew }: { garden: Garden; isNew: boolean } = $props();
 
   let card = $state<HTMLButtonElement>();
-  let isOpen = $state(false);
-
-  onMount(() => {
-    if (isNew) card?.focus();
-  });
+  let isOpen = $state(untrack(() => isNew));
+  let isSettling = $state(untrack(() => isNew));
 
   async function close() {
     isOpen = false;
+    isSettling = false;
 
     await tick();
     card?.focus();
@@ -26,15 +23,11 @@
 </script>
 
 <section inert={isOpen}>
-  <PottingBench>
-    <div class="label">
-      <Card>
-        <div>
-          <h1>Your gardens</h1>
-          <Hint>Saved in this browser.</Hint>
-        </div>
-      </Card>
-    </div>
+  <GardensCard>
+    {#snippet heading()}
+      <h1>Your gardens</h1>
+      <p>{isInAccount(garden) ? "Saved to your account" : "Saved in this browser"}</p>
+    {/snippet}
     <button
       bind:this={card}
       class:hidden={isOpen}
@@ -44,22 +37,29 @@
     >
       <GardenFront {garden} />
     </button>
-  </PottingBench>
+  </GardensCard>
 </section>
 
 {#if card && isOpen}
-  <OpenGarden {garden} {card} tilt={TILT} onclose={close} />
+  <OpenGarden {garden} {card} tilt={TILT} isNew={isSettling} onclose={close} />
 {/if}
 
 <style>
-  .label {
-    rotate: -1.5deg;
-    text-align: center;
+  h1 {
+    width: min-content;
   }
 
-  h1 {
-    margin: 0;
-    font-size: var(--large-font-size);
+  p {
+    width: fit-content;
+    margin: var(--medium-space) 0 0;
+    padding: 0.25rem 0.75rem;
+    border: var(--chunky-outline) solid var(--ink);
+    border-radius: var(--pill-radius);
+    background: var(--surface);
+    box-shadow: var(--small-chunky-shadow);
+    font-size: var(--small-font-size);
+    font-weight: var(--bold);
+    rotate: -3deg;
   }
 
   button {
@@ -73,13 +73,22 @@
   }
 
   button:focus-visible {
-    outline: var(--chunky-focus);
-    outline-color: var(--on-banner);
-    outline-offset: calc(-1 * var(--chunky-outline));
+    outline: none;
   }
 
-  button:hover {
-    transform: translate(-1px, -1px);
+  button:focus-visible > :global(.edge) {
+    outline: var(--chunky-focus);
+    outline-color: var(--accent-hover);
+    outline-offset: calc(-1 * var(--chunky-outline));
+    box-shadow: var(--big-chunky-shadow);
+    transform: var(--lift);
+  }
+
+  @media (hover: hover) {
+    button:hover > :global(.edge) {
+      box-shadow: var(--big-chunky-shadow);
+      transform: var(--lift);
+    }
   }
 
   button:active {
@@ -88,9 +97,22 @@
 
   button:active > :global(.edge) {
     box-shadow: var(--pressed-chunky-shadow);
+    transform: none;
   }
 
   .hidden {
     visibility: hidden;
+  }
+
+  @media (max-width: 84rem) {
+    h1 {
+      width: auto;
+    }
+  }
+
+  @media (max-width: 35rem) {
+    p {
+      margin-inline: auto;
+    }
   }
 </style>

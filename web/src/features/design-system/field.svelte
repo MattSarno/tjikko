@@ -43,7 +43,7 @@
     aria-describedby={message ? messageId : undefined}
   />
   {#if error}
-    <p id={messageId} class="error">{error}</p>
+    <p id={messageId} class="error" role="alert">{error}</p>
   {:else if success}
     <p id={messageId} class="success">
       <Check size="1em" aria-hidden="true" />

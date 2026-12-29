@@ -1,6 +1,6 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { cubicInOut } from "svelte/easing";
   import { Tween, prefersReducedMotion } from "svelte/motion";
   import { Button } from "../design-system";
@@ -10,9 +10,15 @@
   import GardenPacket from "./garden-packet.svelte";
   import { pressedEscape } from "./pressed-escape";
 
-  type Props = { garden: Garden; card: HTMLElement; tilt: number; onclose: () => void };
+  type Props = {
+    garden: Garden;
+    card: HTMLElement;
+    tilt: number;
+    isNew: boolean;
+    onclose: () => void;
+  };
 
-  let { garden, card, tilt, onclose }: Props = $props();
+  let { garden, card, tilt, isNew, onclose }: Props = $props();
 
   let page: HTMLElement;
   let place: HTMLElement;
@@ -21,7 +27,7 @@
   let fromCard = $state.raw({ x: 0, y: 0, width: 0 });
   let fullWidth = $state(0);
 
-  const turned = new Tween(0, {
+  const turned = new Tween(untrack(() => (isNew ? 1 : 0)), {
     duration: prefersReducedMotion.current ? 0 : 700,
     easing: cubicInOut,
   });
@@ -31,7 +37,9 @@
   onMount(() => {
     measure();
     page.focus();
-    turned.set(1);
+
+    if (isNew) close();
+    else turned.set(1);
   });
 
   function measure() {
@@ -74,7 +82,7 @@
   aria-label={garden.name}
   style:background="color-mix(in srgb, var(--background) {grown * 100}%, transparent)"
 >
-  <div class="back" class:hidden={isGrowing} style:opacity={turned.current * 2 - 1}>
+  <div class="back" class:hidden={isGrowing || isNew} style:opacity={turned.current * 2 - 1}>
     <Button type="button" variant="quiet" onclick={close}>
       <span><ArrowLeft size="1em" aria-hidden="true" /> Back</span>
     </Button>
@@ -112,6 +120,7 @@
     gap: var(--small-space);
     padding: var(--medium-space);
     padding-top: calc(var(--header-height) + var(--medium-space));
+    scroll-padding-top: calc(var(--header-height) + var(--small-space));
     overflow: auto;
   }
 

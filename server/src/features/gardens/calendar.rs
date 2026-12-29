@@ -1,4 +1,7 @@
-use std::fmt::{self, Display, Formatter};
+use std::{
+    error::Error,
+    fmt::{self, Display, Formatter},
+};
 
 use serde::{Serialize, Serializer};
 
@@ -22,6 +25,14 @@ impl Date {
         }
 
         Some(Self { year, month_day })
+    }
+}
+
+impl TryFrom<String> for Date {
+    type Error = UnreadableDate;
+
+    fn try_from(text: String) -> Result<Self, UnreadableDate> {
+        Self::parse(&text).ok_or(UnreadableDate(text))
     }
 }
 
@@ -63,6 +74,14 @@ impl MonthDay {
     }
 }
 
+impl TryFrom<String> for MonthDay {
+    type Error = UnreadableDate;
+
+    fn try_from(text: String) -> Result<Self, UnreadableDate> {
+        Self::parse(&text).ok_or(UnreadableDate(text))
+    }
+}
+
 impl Display for MonthDay {
     fn fmt(&self, formatter: &mut Formatter) -> fmt::Result {
         write!(formatter, "{:02}-{:02}", self.month, self.day)
@@ -74,6 +93,17 @@ impl Serialize for MonthDay {
         serializer.collect_str(self)
     }
 }
+
+#[derive(Debug)]
+pub struct UnreadableDate(String);
+
+impl Display for UnreadableDate {
+    fn fmt(&self, formatter: &mut Formatter) -> fmt::Result {
+        write!(formatter, "{:?} is not a date", self.0)
+    }
+}
+
+impl Error for UnreadableDate {}
 
 fn parse_digits(text: &str, length: usize) -> Option<u32> {
     if text.len() != length || !text.chars().all(|c| c.is_ascii_digit()) {

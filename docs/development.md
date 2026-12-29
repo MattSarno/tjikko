@@ -16,7 +16,7 @@ Then:
 4. Tell the server where Neon Auth is: `export AUTH_PROVIDER_URL=<your Auth URL>`. In the Neon console, it is under Settings > Better Auth > Project Info. Keep it secret: anyone who has it can go around Tjikko's sign-in limits. Keep signing up with email turned on there, or new people never get a code.
 5. Start the server, from `server/`: `cargo run`
 6. Start the web app, from `web/`: `pnpm install`, then `pnpm dev`
-7. Open http://localhost:5173. If you see a Sign in button, the two are talking.
+7. Open http://localhost:5173/api/version. If you see a version number, the two are talking. Tjikko itself is at http://localhost:5173.
 
 When Tjikko runs behind an edge provider, set `VISITOR_ADDRESS_HEADER` to the header it puts each visitor's address in, so each visitor gets their own limits. Without it, everyone using Tjikko shares the same limits.
 

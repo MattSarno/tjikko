@@ -6,15 +6,31 @@
   import { Card } from "../design-system";
   import { homePath } from "../routing";
   import CodeStep from "./code-step.svelte";
-  import { refreshSession } from "./current-session.svelte";
+  import { currentSession, refreshSession } from "./current-session.svelte";
   import EmailStep from "./email-step.svelte";
   import type { SentCode } from "./sign-in-codes";
 
   let email = $state("");
   let sentCode = $state<SentCode | null>(null);
 
+  $effect(() => {
+    let isOutdated = false;
+
+    void currentSession().then((session) => {
+      if (!isOutdated && session.status === "signed-in") goHome();
+    });
+
+    return () => {
+      isOutdated = true;
+    };
+  });
+
   function finish() {
     refreshSession();
+    goHome();
+  }
+
+  function goHome() {
     location.replace(homePath);
   }
 </script>

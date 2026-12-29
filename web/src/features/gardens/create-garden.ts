@@ -1,8 +1,8 @@
 import { postJson } from "../http";
-import { isGarden, type Garden, type NewGarden } from "./garden";
+import { isGarden, isInAccount, type Garden, type NewGarden } from "./garden";
 import { savedGarden, saveGarden } from "./saved-garden";
 
-const GARDENS_ADDRESS = "/api/gardens";
+export const GARDENS_ADDRESS = "/api/gardens";
 
 const GARDEN_PROBLEMS = [
   "name-missing",
@@ -66,6 +66,8 @@ async function keepGarden(response: Response): Promise<CreateGardenResult> {
   try {
     const garden: unknown = await response.json();
     if (!isGarden(garden)) return { status: "unavailable" };
+
+    if (isInAccount(garden)) return { status: "created", garden };
 
     const saved = savedGarden();
     if (saved.status === "found") return { status: "already-saved", garden: saved.garden };

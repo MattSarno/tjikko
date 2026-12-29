@@ -1,0 +1,51 @@
+use sqlx::PgPool;
+
+use super::{
+    garden::Garden,
+    growing_season::{GrowingSeason, Season},
+};
+
+#[derive(sqlx::FromRow)]
+struct SavedGarden {
+    id: i64,
+    name: String,
+    #[sqlx(flatten)]
+    growing_season: GrowingSeason,
+}
+
+pub async fn load_gardens(pool: &PgPool, user_id: i64) -> Result<Vec<Garden>, sqlx::Error> {
+    let saved_gardens: Vec<SavedGarden> = sqlx::query_as(
+        "SELECT id, name, growing_season_start, growing_season_end
+         FROM gardens
+         WHERE user_id = $1
+         ORDER BY id",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?;
+
+    let mut gardens = Vec::new();
+    for saved in saved_gardens {
+        gardens.push(Garden {
+            id: Some(saved.id),
+            name: saved.name,
+            growing_season: saved.growing_season,
+            seasons: load_seasons(pool, saved.id).await?,
+        });
+    }
+
+    Ok(gardens)
+}
+
+async fn load_seasons(pool: &PgPool, garden_id: i64) -> Result<Vec<Season>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT to_char(starts_on, 'YYYY-MM-DD') AS starts_on,
+                to_char(ends_on, 'YYYY-MM-DD') AS ends_on
+         FROM seasons
+         WHERE garden_id = $1
+         ORDER BY seasons.starts_on",
+    )
+    .bind(garden_id)
+    .fetch_all(pool)
+    .await
+}

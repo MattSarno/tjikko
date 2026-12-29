@@ -1,10 +1,11 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { readableDate } from "./calendar";
   import type { Garden } from "./garden";
   import MonthSquares from "./month-squares.svelte";
   import PacketBack from "./packet-back.svelte";
 
-  let { garden }: { garden: Garden } = $props();
+  let { garden, children }: { garden: Garden; children?: Snippet } = $props();
 
   const [firstSeason] = $derived(garden.seasons);
 </script>
@@ -16,6 +17,7 @@
     <strong>First season</strong><br />
     {readableDate(firstSeason.start)} to {readableDate(firstSeason.end)}
   </p>
+  {@render children?.()}
 </PacketBack>
 
 <style>
