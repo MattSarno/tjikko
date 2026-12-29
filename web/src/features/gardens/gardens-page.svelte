@@ -1,10 +1,17 @@
 <script lang="ts">
-  import { currentSession, mayHaveCurrentSession, refreshSession } from "../accounts";
+  import {
+    currentSession,
+    mayHaveCurrentSession,
+    refreshSession,
+    takeJustSignedIn,
+  } from "../accounts";
+  import { showToast } from "../design-system";
   import { accountGardens, type AccountGardens } from "./account-gardens";
   import FirstVisit from "./first-visit.svelte";
   import { isInAccount, type Garden } from "./garden";
   import { gardenToShow } from "./garden-to-show";
   import LoadingGardens from "./loading-gardens.svelte";
+  import { moveToAccount } from "./move-to-account";
   import { savedGarden } from "./saved-garden";
   import UnreachableGardens from "./unreachable-gardens.svelte";
   import YourGardens from "./your-gardens.svelte";
@@ -22,15 +29,30 @@
     account = { status: "loading" };
 
     void currentSession()
-      .then((session) => (session.status === "signed-in" ? accountGardens() : session))
+      .then((session) => (session.status === "signed-in" ? signedInGardens() : session))
       .then((loaded) => {
-        if (!isOutdated) account = loaded;
+        if (isOutdated) return;
+
+        account = loaded;
+        browser = savedGarden();
       });
 
     return () => {
       isOutdated = true;
     };
   });
+
+  function signedInGardens(): Promise<AccountGardens> {
+    return takeJustSignedIn() ? saveBrowserGarden() : accountGardens();
+  }
+
+  async function saveBrowserGarden(): Promise<AccountGardens> {
+    const move = await moveToAccount();
+    if (move.status !== "moved") return accountGardens();
+
+    showToast("success", `${move.garden.name} is now saved to your account.`);
+    return { status: "loaded", gardens: [move.garden] };
+  }
 
   function showNewGarden(garden: Garden) {
     if (isInAccount(garden)) {

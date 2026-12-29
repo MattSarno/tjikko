@@ -19,9 +19,10 @@ Tjikko is a web app with two parts: a server that owns the data and the logic, a
 ## Gardens
 
 - The server checks every new garden and works out its first season.
-- With an account, gardens are saved to it, and the browser never keeps a copy.
+- With an account, new gardens are saved to it, not the browser.
 - An account holds one garden for now. The server refuses a second, but saving the same garden again is fine.
 - Without an account, a garden is saved only in the browser. The server never keeps a copy.
+- Signing in moves the browser's garden to the account. If there is no room or the save fails, it stays in the browser.
 
 ## Accounts
 
