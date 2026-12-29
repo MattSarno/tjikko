@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { isInAccount, type Garden } from "./garden";
   import GardenFront from "./garden-front.svelte";
   import GardensCard from "./gardens-card.svelte";
@@ -10,14 +10,12 @@
   let { garden, isNew }: { garden: Garden; isNew: boolean } = $props();
 
   let card = $state<HTMLButtonElement>();
-  let isOpen = $state(false);
-
-  onMount(() => {
-    if (isNew) card?.focus();
-  });
+  let isOpen = $state(untrack(() => isNew));
+  let isSettling = $state(untrack(() => isNew));
 
   async function close() {
     isOpen = false;
+    isSettling = false;
 
     await tick();
     card?.focus();
@@ -43,7 +41,7 @@
 </section>
 
 {#if card && isOpen}
-  <OpenGarden {garden} {card} tilt={TILT} onclose={close} />
+  <OpenGarden {garden} {card} tilt={TILT} isNew={isSettling} onclose={close} />
 {/if}
 
 <style>
