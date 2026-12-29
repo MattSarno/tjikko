@@ -51,6 +51,12 @@
     font: inherit;
   }
 
+  .opener:focus-visible {
+    outline: var(--chunky-focus);
+    outline-color: var(--peach);
+    outline-offset: calc(-1 * var(--chunky-outline));
+  }
+
   .menu {
     box-sizing: border-box;
     position: fixed;
