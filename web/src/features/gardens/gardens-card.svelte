@@ -5,16 +5,14 @@
   import seeds from "./seeds.svg";
   import trowel from "./trowel.svg";
 
-  let { heading, children }: { heading?: Snippet; children: Snippet } = $props();
+  let { heading, children }: { heading: Snippet; children: Snippet } = $props();
 </script>
 
-<div class="card" class:with-heading={heading}>
+<div class="card">
   <div class="spot trowel"><Tile picture={trowel} color="var(--sun)" pictureTilt={45} /></div>
   <div class="spot plant"><Tile picture={plant} color="var(--sky)" /></div>
   <div class="spot seeds"><Tile picture={seeds} color="var(--leaf)" /></div>
-  {#if heading}
-    <div class="heading">{@render heading()}</div>
-  {/if}
+  <div class="heading">{@render heading()}</div>
   {@render children()}
 </div>
 
@@ -24,6 +22,7 @@
     isolation: isolate;
     box-sizing: border-box;
     display: grid;
+    grid-template-columns: auto 1fr;
     place-items: center;
     gap: 3.5rem 2.5rem;
     width: min(60rem + (100% - 60rem) * 2 / 3, 100%);
@@ -34,10 +33,6 @@
     border-radius: var(--big-card-radius);
     background: var(--warm-surface);
     box-shadow: var(--big-chunky-shadow);
-  }
-
-  .with-heading {
-    grid-template-columns: auto 1fr;
   }
 
   .heading {
@@ -76,7 +71,7 @@
   }
 
   @media (max-width: 84rem) {
-    .with-heading {
+    .card {
       grid-template-rows: auto 1fr;
       grid-template-columns: none;
     }

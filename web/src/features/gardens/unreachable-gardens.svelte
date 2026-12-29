@@ -1,32 +1,29 @@
 <script lang="ts">
-  import { Button, Card } from "../design-system";
-  import GardensCard from "./gardens-card.svelte";
+  import { Button } from "../design-system";
 
   let { onretry }: { onretry: () => void } = $props();
 </script>
 
-<GardensCard>
-  <Card>
-    <div role="alert">
-      <h1>We can't reach your garden right now</h1>
-      <p>Anything saved to your account is safe.</p>
-    </div>
-    <Button type="button" onclick={onretry}>Try again</Button>
-  </Card>
-</GardensCard>
+<div class="page">
+  <div role="alert">
+    <h1>Something went wrong</h1>
+    <p>We couldn't load your garden. Anything saved to your account is safe.</p>
+  </div>
+  <Button type="button" onclick={onretry}>Try again</Button>
+</div>
 
 <style>
-  div {
+  .page {
     display: grid;
-    gap: var(--small-space);
+    place-content: center;
+    justify-items: center;
+    gap: var(--large-space);
+    min-height: calc(100dvh - var(--header-height) - 2 * var(--large-space));
+    text-align: center;
   }
 
   h1,
   p {
     margin: 0;
-  }
-
-  h1 {
-    font-size: var(--large-font-size);
   }
 </style>
