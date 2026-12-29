@@ -60,6 +60,15 @@ test("refused garden says what is wrong", async () => {
   expect(result).toEqual({ status: "refused", problem: "name-too-long" });
 });
 
+test("gardener is told when their account has no room for another garden", async () => {
+  serverAnswers(Response.json({ problem: "account-full" }, { status: 409 }));
+
+  const { createGarden, savedGarden } = await openPage();
+
+  expect(await createGarden(NEW_GARDEN, NOON)).toEqual({ status: "account-full" });
+  expect(savedGarden()).toEqual({ status: "none" });
+});
+
 test("garden is only saved once the server accepts it", async () => {
   const { createGarden, savedGarden } = await openPage();
   const failures = {
