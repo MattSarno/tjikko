@@ -2,7 +2,7 @@
   import { currentSession, mayHaveCurrentSession, refreshSession } from "../accounts";
   import { accountGardens, type AccountGardens } from "./account-gardens";
   import FirstVisit from "./first-visit.svelte";
-  import type { Garden } from "./garden";
+  import { isInAccount, type Garden } from "./garden";
   import { gardenToShow } from "./garden-to-show";
   import LoadingGardens from "./loading-gardens.svelte";
   import { savedGarden } from "./saved-garden";
@@ -33,7 +33,12 @@
   });
 
   function showNewGarden(garden: Garden) {
-    browser = { status: "found", garden };
+    if (isInAccount(garden)) {
+      account = { status: "loaded", gardens: [garden] };
+    } else {
+      browser = { status: "found", garden };
+    }
+
     isNew = true;
   }
 </script>
@@ -41,7 +46,7 @@
 <svelte:window onstorage={() => (browser = savedGarden())} />
 
 {#if shown.status === "found"}
-  <YourGardens garden={shown.garden} savedIn={shown.savedIn} {isNew} />
+  <YourGardens garden={shown.garden} {isNew} />
 {:else if shown.status === "loading"}
   <LoadingGardens />
 {:else if shown.status === "unavailable"}

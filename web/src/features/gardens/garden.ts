@@ -2,12 +2,17 @@ export type Season = { start: string; end: string };
 
 export type NewGarden = { name: string; growingSeason: Season };
 
-export type Garden = NewGarden & { seasons: Season[] };
+export type Garden = NewGarden & { id?: number; seasons: Season[] };
+
+export function isInAccount(garden: Garden): boolean {
+  return garden.id !== undefined;
+}
 
 export function isGarden(value: unknown): value is Garden {
   return (
     typeof value === "object" &&
     value !== null &&
+    (!("id" in value) || typeof value.id === "number") &&
     "name" in value &&
     typeof value.name === "string" &&
     "growingSeason" in value &&

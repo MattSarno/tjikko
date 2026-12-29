@@ -1,17 +1,14 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { Card, Hint } from "../design-system";
-  import type { Garden } from "./garden";
+  import { isInAccount, type Garden } from "./garden";
   import GardenFront from "./garden-front.svelte";
-  import type { SavedIn } from "./garden-to-show";
   import OpenGarden from "./open-garden.svelte";
   import PottingBench from "./potting-bench.svelte";
 
-  type Props = { garden: Garden; savedIn: SavedIn; isNew: boolean };
-
   const TILT = -4;
 
-  let { garden, savedIn, isNew }: Props = $props();
+  let { garden, isNew }: { garden: Garden; isNew: boolean } = $props();
 
   let card = $state<HTMLButtonElement>();
   let isOpen = $state(false);
@@ -34,7 +31,7 @@
       <Card>
         <div>
           <h1>Your gardens</h1>
-          <Hint>{savedIn === "account" ? "Saved to your account." : "Saved in this browser."}</Hint>
+          <Hint>{isInAccount(garden) ? "Saved to your account." : "Saved in this browser."}</Hint>
         </div>
       </Card>
     </div>

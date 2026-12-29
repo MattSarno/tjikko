@@ -74,17 +74,13 @@ test("signed-in gardener can only create one once the server says there is none"
 test("browser's garden shows unless the account has one", () => {
   for (const account of [LOADING, UNAVAILABLE, SIGNED_OUT, EMPTY_ACCOUNT]) {
     const shown = gardenToShow(account, PATIO_IN_BROWSER, { mayBeSignedIn: true });
-    expect(shown, account.status).toEqual({
-      status: "found",
-      savedIn: "browser",
-      garden: PATIO,
-    });
+    expect(shown, account.status).toEqual({ status: "found", garden: PATIO });
   }
 });
 
 test("account's garden always shows", () => {
   const account = { status: "loaded" as const, gardens: [BACKYARD] };
-  const shown = { status: "found", savedIn: "account", garden: BACKYARD };
+  const shown = { status: "found", garden: BACKYARD };
 
   for (const mayBeSignedIn of [true, false]) {
     expect(gardenToShow(account, NOT_IN_BROWSER, { mayBeSignedIn })).toEqual(shown);

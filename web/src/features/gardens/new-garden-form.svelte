@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { mayHaveCurrentSession } from "../accounts";
   import { Alert, Button, Field, Hint } from "../design-system";
   import { createGarden, type CreateGardenResult, type GardenProblem } from "./create-garden";
-  import type { Garden } from "./garden";
+  import { isInAccount, type Garden } from "./garden";
   import MonthSquares from "./month-squares.svelte";
   import PacketBack from "./packet-back.svelte";
   import { pressedEscape } from "./pressed-escape";
@@ -9,7 +10,11 @@
 
   type Failure = Exclude<CreateGardenResult, { garden: Garden }>;
   type Progress = { status: "ready" } | { status: "saving" } | Failure;
-  type Props = { oncreated: (garden: Garden) => void; oncancel: () => void };
+  type Props = {
+    oncreated: (garden: Garden) => void;
+    onsignedout: (garden: Garden) => void;
+    oncancel: () => void;
+  };
 
   const LONGEST_NAME = 80;
 
@@ -23,7 +28,7 @@
     "today-not-allowed": "Your device's date looks wrong. Fix it and try again.",
   };
 
-  let { oncreated, oncancel }: Props = $props();
+  let { oncreated, onsignedout, oncancel }: Props = $props();
 
   const seasonHintId = $props.id();
 
@@ -39,10 +44,16 @@
     progress = { status: "saving" };
     const result = await createGarden({ name, growingSeason: { start, end } }, new Date());
 
-    if ("garden" in result) {
-      oncreated(result.garden);
-    } else {
+    if (!("garden" in result)) {
       progress = result;
+      return;
+    }
+
+    const signInEnded = mayHaveCurrentSession() && !isInAccount(result.garden);
+    if (result.status === "created" && signInEnded) {
+      onsignedout(result.garden);
+    } else {
+      oncreated(result.garden);
     }
   }
 

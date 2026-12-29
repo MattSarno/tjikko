@@ -2,11 +2,13 @@
   import { tick } from "svelte";
   import { cubicInOut } from "svelte/easing";
   import { Tween, prefersReducedMotion } from "svelte/motion";
+  import { refreshSession } from "../accounts";
   import { Button, Card } from "../design-system";
   import FlippingPacket from "./flipping-packet.svelte";
   import type { Garden } from "./garden";
   import NewGardenForm from "./new-garden-form.svelte";
   import PacketFront from "./packet-front.svelte";
+  import SignInAgain from "./sign-in-again.svelte";
   import tomatoPlanter from "./tomato-planter.svg";
 
   const PICTURE_SHAPE = 340 / 471;
@@ -20,6 +22,7 @@
 
   let isCreating = $state(false);
   let isCancelling = $state(false);
+  let signedOutGarden = $state.raw<Garden | null>(null);
   let pageArea = $state.raw({ width: 0, height: 0 });
   let packetArea = $state.raw({ x: 0, y: 0, width: 0, height: 0 });
 
@@ -63,6 +66,11 @@
     welcome?.querySelector("button")?.focus();
   }
 
+  function staySignedOut(garden: Garden) {
+    refreshSession();
+    oncreated(garden);
+  }
+
   function measure() {
     if (!packetPicture) return;
 
@@ -97,7 +105,16 @@
           <PacketFront name="New garden" {wordsOpacity} bind:picture={packetPicture} />
         {/snippet}
         {#snippet back()}
-          <NewGardenForm {oncreated} oncancel={cancel} />
+          {#if signedOutGarden}
+            {@const garden = signedOutGarden}
+            <SignInAgain {garden} onnotnow={() => staySignedOut(garden)} />
+          {:else}
+            <NewGardenForm
+              {oncreated}
+              onsignedout={(garden) => (signedOutGarden = garden)}
+              oncancel={cancel}
+            />
+          {/if}
         {/snippet}
       </FlippingPacket>
     </div>
