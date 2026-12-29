@@ -255,6 +255,7 @@
     grid-template-rows: 1fr auto 1fr;
     padding: var(--medium-space);
     padding-top: calc(var(--header-height) + var(--medium-space));
+    scroll-padding-top: calc(var(--header-height) + var(--small-space));
     overflow: auto;
   }
 

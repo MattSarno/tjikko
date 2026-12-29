@@ -120,6 +120,7 @@
     gap: var(--small-space);
     padding: var(--medium-space);
     padding-top: calc(var(--header-height) + var(--medium-space));
+    scroll-padding-top: calc(var(--header-height) + var(--small-space));
     overflow: auto;
   }
 
