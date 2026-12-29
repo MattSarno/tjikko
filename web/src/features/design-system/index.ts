@@ -11,3 +11,4 @@ export { default as Select } from "./select.svelte";
 export { showToast } from "./shown-toasts.svelte";
 export { default as Tile } from "./tile.svelte";
 export { default as ToastContainer } from "./toast-container.svelte";
+export { default as Tooltip } from "./tooltip.svelte";

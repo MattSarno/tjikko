@@ -8,6 +8,18 @@ export function isInAccount(garden: Garden): boolean {
   return garden.id !== undefined;
 }
 
+export function isSameGarden(one: Garden, other: Garden): boolean {
+  const contents = ({ name, growingSeason, seasons }: Garden) =>
+    JSON.stringify([
+      name,
+      growingSeason.start,
+      growingSeason.end,
+      seasons.map(({ start, end }) => [start, end]),
+    ]);
+
+  return contents(one) === contents(other);
+}
+
 export function isGarden(value: unknown): value is Garden {
   return (
     typeof value === "object" &&
