@@ -1,11 +1,11 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{
     calendar::{Date, MonthDay},
     garden_error::GardenError,
 };
 
-#[derive(Serialize, sqlx::FromRow)]
+#[derive(PartialEq, Serialize, sqlx::FromRow)]
 pub struct GrowingSeason {
     #[sqlx(rename = "growing_season_start", try_from = "String")]
     pub start: MonthDay,
@@ -14,7 +14,10 @@ pub struct GrowingSeason {
 }
 
 impl GrowingSeason {
-    pub fn new(start: MonthDay, end: MonthDay) -> Result<Self, GardenError> {
+    pub fn parse(dates: &Dates) -> Result<Self, GardenError> {
+        let start = MonthDay::parse_yearly(&dates.start).ok_or(GardenError::StartNotAllowed)?;
+        let end = MonthDay::parse_yearly(&dates.end).ok_or(GardenError::EndNotAllowed)?;
+
         if start == end {
             return Err(GardenError::DatesAreTheSame);
         }
@@ -50,10 +53,16 @@ impl GrowingSeason {
     }
 }
 
-#[derive(Serialize, sqlx::FromRow)]
+#[derive(PartialEq, Serialize, sqlx::FromRow)]
 pub struct Season {
     #[sqlx(rename = "starts_on", try_from = "String")]
     pub start: Date,
     #[sqlx(rename = "ends_on", try_from = "String")]
     pub end: Date,
+}
+
+#[derive(Deserialize)]
+pub struct Dates {
+    pub start: String,
+    pub end: String,
 }

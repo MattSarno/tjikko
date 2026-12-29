@@ -8,10 +8,16 @@ pub async fn get_gardens(
     CurrentUser(user): CurrentUser,
     State(pool): State<PgPool>,
 ) -> Result<Json<Vec<Garden>>, StatusCode> {
-    let gardens = load_gardens(&pool, user.id).await.map_err(|error| {
+    let gardens = load(&pool, user.id).await.map_err(|error| {
         eprintln!("Could not load someone's gardens.\n{error}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
 
     Ok(Json(gardens))
+}
+
+async fn load(pool: &PgPool, user_id: i64) -> Result<Vec<Garden>, sqlx::Error> {
+    let mut database = pool.acquire().await?;
+
+    load_gardens(&mut database, user_id).await
 }

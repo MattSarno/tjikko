@@ -1,4 +1,4 @@
-use sqlx::PgPool;
+use sqlx::PgConnection;
 
 use super::{
     garden::Garden,
@@ -13,7 +13,10 @@ struct SavedGarden {
     growing_season: GrowingSeason,
 }
 
-pub async fn load_gardens(pool: &PgPool, user_id: i64) -> Result<Vec<Garden>, sqlx::Error> {
+pub async fn load_gardens(
+    database: &mut PgConnection,
+    user_id: i64,
+) -> Result<Vec<Garden>, sqlx::Error> {
     let saved_gardens: Vec<SavedGarden> = sqlx::query_as(
         "SELECT id, name, growing_season_start, growing_season_end
          FROM gardens
@@ -21,7 +24,7 @@ pub async fn load_gardens(pool: &PgPool, user_id: i64) -> Result<Vec<Garden>, sq
          ORDER BY id",
     )
     .bind(user_id)
-    .fetch_all(pool)
+    .fetch_all(&mut *database)
     .await?;
 
     let mut gardens = Vec::new();
@@ -30,14 +33,17 @@ pub async fn load_gardens(pool: &PgPool, user_id: i64) -> Result<Vec<Garden>, sq
             id: Some(saved.id),
             name: saved.name,
             growing_season: saved.growing_season,
-            seasons: load_seasons(pool, saved.id).await?,
+            seasons: load_seasons(database, saved.id).await?,
         });
     }
 
     Ok(gardens)
 }
 
-async fn load_seasons(pool: &PgPool, garden_id: i64) -> Result<Vec<Season>, sqlx::Error> {
+async fn load_seasons(
+    database: &mut PgConnection,
+    garden_id: i64,
+) -> Result<Vec<Season>, sqlx::Error> {
     sqlx::query_as(
         "SELECT to_char(starts_on, 'YYYY-MM-DD') AS starts_on,
                 to_char(ends_on, 'YYYY-MM-DD') AS ends_on
@@ -46,6 +52,6 @@ async fn load_seasons(pool: &PgPool, garden_id: i64) -> Result<Vec<Season>, sqlx
          ORDER BY seasons.starts_on",
     )
     .bind(garden_id)
-    .fetch_all(pool)
+    .fetch_all(database)
     .await
 }

@@ -15,10 +15,17 @@ pub enum GardenError {
     EndNotAllowed,
     DatesAreTheSame,
     TodayNotAllowed,
+    SeasonNotAllowed,
+    AccountFull,
 }
 
 impl IntoResponse for GardenError {
     fn into_response(self) -> Response {
-        (StatusCode::BAD_REQUEST, Json(self)).into_response()
+        let status = match self {
+            Self::AccountFull => StatusCode::CONFLICT,
+            _ => StatusCode::BAD_REQUEST,
+        };
+
+        (status, Json(self)).into_response()
     }
 }
