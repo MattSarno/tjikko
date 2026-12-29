@@ -1,5 +1,5 @@
 export function pressedEscape(event: KeyboardEvent): boolean {
-  const isMenuOpen = document.querySelector(":popover-open") !== null;
+  const isSomethingOnTop = document.querySelector(":popover-open, :modal") !== null;
 
-  return event.key === "Escape" && !isMenuOpen;
+  return event.key === "Escape" && !isSomethingOnTop;
 }

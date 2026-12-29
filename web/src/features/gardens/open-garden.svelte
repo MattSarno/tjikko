@@ -3,7 +3,11 @@
   import { onMount, untrack } from "svelte";
   import { cubicInOut } from "svelte/easing";
   import { Tween, prefersReducedMotion } from "svelte/motion";
+  import { fade } from "svelte/transition";
   import { Button } from "../design-system";
+  import DeleteButton from "./delete-button.svelte";
+  import type { DeleteResult } from "./delete-garden";
+  import DeletePopup from "./delete-popup.svelte";
   import FlippingPacket from "./flipping-packet.svelte";
   import type { Garden } from "./garden";
   import GardenFront from "./garden-front.svelte";
@@ -15,10 +19,11 @@
     card: HTMLElement;
     tilt: number;
     isNew: boolean;
+    ondelete: (garden: Garden, typedName: string) => Promise<DeleteResult>;
     onclose: () => void;
   };
 
-  let { garden, card, tilt, isNew, onclose }: Props = $props();
+  let { garden, card, tilt, isNew, ondelete, onclose }: Props = $props();
 
   let page: HTMLElement;
   let place: HTMLElement;
@@ -26,6 +31,7 @@
 
   let fromCard = $state.raw({ x: 0, y: 0, width: 0 });
   let fullWidth = $state(0);
+  let isDeleting = $state(false);
 
   const turned = new Tween(untrack(() => (isNew ? 1 : 0)), {
     duration: prefersReducedMotion.current ? 0 : 700,
@@ -33,6 +39,7 @@
   });
   const grown = $derived(Math.min(turned.current * 2, 1));
   const isGrowing = $derived(grown < 1);
+  const isFlipped = $derived(turned.current === 1);
 
   onMount(() => {
     measure();
@@ -104,8 +111,21 @@
         {/snippet}
       </FlippingPacket>
     </div>
+    {#if isFlipped && !isNew}
+      <div class="delete" in:fade={{ duration: 200 }}>
+        <DeleteButton onclick={() => (isDeleting = true)} />
+      </div>
+    {/if}
   </div>
 </section>
+
+{#if isDeleting}
+  <DeletePopup
+    {garden}
+    ondelete={(typedName) => ondelete(garden, typedName)}
+    onclose={() => (isDeleting = false)}
+  />
+{/if}
 
 <style>
   :global(html:has(.open-garden)) {
@@ -139,6 +159,7 @@
   }
 
   .place {
+    position: relative;
     justify-self: center;
     width: min(
       var(--packet-width),
@@ -149,6 +170,13 @@
       )
     );
     aspect-ratio: var(--packet-shape);
+  }
+
+  .delete {
+    position: absolute;
+    top: -0.875rem;
+    right: -0.75rem;
+    font-size: var(--small-font-size);
   }
 
   .growing {

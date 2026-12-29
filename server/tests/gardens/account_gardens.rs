@@ -310,6 +310,84 @@ async fn refused_browser_garden_is_not_saved(pool: PgPool) {
     assert_eq!(gardens(&pool, &fern).await, []);
 }
 
+#[sqlx::test]
+async fn deleted_garden_is_erased(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let basil = sign_in(&pool, "basil").await;
+    let patio = created(create_garden(&pool, &basil, PATIO).await).await;
+    let backyard = created(create_garden(&pool, &fern, BACKYARD).await).await;
+
+    let response = delete_garden(&pool, &fern, &backyard).await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+
+    assert_eq!(gardens(&pool, &fern).await, []);
+    assert_eq!(gardens(&pool, &basil).await, [patio]);
+    assert_eq!(count_rows(&pool, "gardens").await, 1);
+    assert_eq!(count_rows(&pool, "seasons").await, 1);
+}
+
+#[sqlx::test]
+async fn late_delete_keeps_new_garden(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let backyard = created(create_garden(&pool, &fern, BACKYARD).await).await;
+
+    delete_garden(&pool, &fern, &backyard).await;
+    let patio = created(create_garden(&pool, &fern, PATIO).await).await;
+
+    let response = delete_garden(&pool, &fern, &backyard).await;
+
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(gardens(&pool, &fern).await, [patio]);
+}
+
+#[sqlx::test]
+async fn deleting_twice_is_fine(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let backyard = created(create_garden(&pool, &fern, BACKYARD).await).await;
+
+    delete_garden(&pool, &fern, &backyard).await;
+    let response = delete_garden(&pool, &fern, &backyard).await;
+
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
+async fn someone_elses_garden_cannot_be_deleted(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let basil = sign_in(&pool, "basil").await;
+    let patio = created(create_garden(&pool, &basil, PATIO).await).await;
+
+    let response = delete_garden(&pool, &fern, &patio).await;
+
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(gardens(&pool, &basil).await, [patio]);
+}
+
+#[sqlx::test]
+async fn signed_out_gardener_cannot_delete_garden(pool: PgPool) {
+    let ended = sign_in(&pool, "fern").await;
+    let backyard = created(create_garden(&pool, &ended, BACKYARD).await).await;
+    sign_out(&pool, &ended).await;
+
+    let response = delete_garden(&pool, &ended, &backyard).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+
+    let fern = sign_in(&pool, "fern").await;
+    assert_eq!(gardens(&pool, &fern).await, [backyard]);
+}
+
+#[sqlx::test]
+async fn failed_delete_keeps_whole_garden(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let backyard = created(create_garden(&pool, &fern, BACKYARD).await).await;
+    refuse_deleting_gardens(&pool).await;
+
+    let response = delete_garden(&pool, &fern, &backyard).await;
+
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(gardens(&pool, &fern).await, [backyard]);
+}
+
 async fn sign_in(pool: &PgPool, gardener: &str) -> String {
     let email = format!("{gardener}@example.com");
     let session_id = start_session(pool, gardener, &email).await.unwrap();
@@ -337,6 +415,25 @@ async fn break_table(pool: &PgPool, table: &str) {
     .unwrap();
 }
 
+async fn refuse_deleting_gardens(pool: &PgPool) {
+    sqlx::raw_sql(
+        "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql
+             AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$;
+         CREATE TRIGGER refuse BEFORE DELETE ON gardens
+             FOR EACH ROW EXECUTE FUNCTION refuse();",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn count_rows(pool: &PgPool, table: &str) -> i64 {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
 async fn create_garden(pool: &PgPool, cookie: &str, garden: &'static str) -> Response {
     let request = Request::post("/api/gardens")
         .header("Sec-Fetch-Site", "same-origin")
@@ -354,6 +451,17 @@ async fn save_browser_garden(pool: &PgPool, cookie: &str, garden: &str) -> Respo
         .header(COOKIE, cookie)
         .header(CONTENT_TYPE, "application/json")
         .body(Body::from(garden.to_string()))
+        .unwrap();
+
+    send(pool, request).await
+}
+
+async fn delete_garden(pool: &PgPool, cookie: &str, garden: &Garden) -> Response {
+    let garden_id = garden.id.unwrap();
+    let request = Request::delete(format!("/api/gardens/{garden_id}"))
+        .header("Sec-Fetch-Site", "same-origin")
+        .header(COOKIE, cookie)
+        .body(Body::empty())
         .unwrap();
 
     send(pool, request).await

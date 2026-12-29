@@ -12,6 +12,7 @@
   --accent-hover: light-dark(#155a36, #a0e6b5);
   --on-accent: light-dark(#f5fff8, #10291f);
   --banner-background: light-dark(#5b3f2b, #2a2019);
+  --backdrop: rgb(23 16 11 / 55%);
   --on-banner: light-dark(#f8ecd4, #f3e6cd);
   --peach: #f0a183;
   --sky: #9fd3ea;
@@ -19,6 +20,7 @@
   --sun: #f6d06a;
   --leaf: #7fb58d;
   --pink: #f59aa8;
+  --pink-hover: color-mix(in srgb, var(--pink) 85%, var(--ink));
   --warm-surface: light-dark(var(--peach), #8a4a36);
   --error: light-dark(#a8412a, var(--peach));
 

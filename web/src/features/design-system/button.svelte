@@ -3,7 +3,7 @@
 
   type Link = { href: string };
   type Action = { type: "button" | "submit"; disabled?: boolean; onclick?: () => void };
-  type Props = { variant?: "primary" | "quiet"; children: Snippet } & (Link | Action);
+  type Props = { variant?: "primary" | "quiet" | "danger"; children: Snippet } & (Link | Action);
 
   let { variant = "primary", children, ...rest }: Props = $props();
 </script>
@@ -62,6 +62,15 @@
 
   .quiet:hover:not(:disabled) {
     background: var(--hover-background);
+  }
+
+  .danger {
+    background: var(--pink);
+    color: var(--ink);
+  }
+
+  .danger:hover:not(:disabled) {
+    background: var(--pink-hover);
   }
 
   button:disabled {
