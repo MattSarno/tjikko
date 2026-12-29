@@ -17,6 +17,7 @@
   --sky: #9fd3ea;
   --sun: #f6d06a;
   --leaf: #7fb58d;
+  --pink: #f59aa8;
   --warm-surface: light-dark(var(--peach), #8a4a36);
   --error: light-dark(#a8412a, var(--peach));
 
