@@ -1,7 +1,8 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import type { BrowserGardenProblem } from "./browser-garden-problem";
-  import { isInAccount, type Garden } from "./garden";
+  import type { DeleteResult } from "./delete-garden";
+  import { isInAccount, isSameGarden, type Garden } from "./garden";
   import GardenNote from "./garden-note.svelte";
   import GardensCard from "./gardens-card.svelte";
   import OpenGarden from "./open-garden.svelte";
@@ -14,30 +15,35 @@
     isNew: boolean;
     isRetrying: boolean;
     onretry: () => void;
+    ondelete: (garden: Garden, typedName: string) => Promise<DeleteResult>;
   };
 
   const TILTS = [-4, 3];
 
-  let { gardens, isNew, isRetrying, onretry }: Props = $props();
+  let { gardens, isNew, isRetrying, onretry, ondelete }: Props = $props();
 
   let cards = $state<(HTMLButtonElement | null)[]>([]);
-  let openIndex = $state(untrack(() => (isNew ? 0 : null)));
+  let openGarden = $state.raw(untrack(() => (isNew ? gardens[0].garden : null)));
   let isSettling = $state(untrack(() => isNew));
 
-  const open = $derived(openIndex === null ? undefined : gardens[openIndex]);
-  const openCard = $derived(openIndex === null ? null : cards[openIndex]);
+  const openIndex = $derived(gardens.findIndex(({ garden }) => isOpen(garden)));
+  const openCard = $derived(cards[openIndex]);
+
+  function isOpen(garden: Garden): boolean {
+    return openGarden !== null && isSameGarden(garden, openGarden);
+  }
 
   async function close() {
-    const closing = openIndex;
-    openIndex = null;
+    const closing = openCard;
+    openGarden = null;
     isSettling = false;
 
     await tick();
-    if (closing !== null) cards[closing]?.focus();
+    closing?.focus();
   }
 </script>
 
-<section inert={open !== undefined}>
+<section inert={openIndex >= 0}>
   <GardensCard>
     {#snippet heading()}
       <h1>Your gardens</h1>
@@ -57,7 +63,7 @@
           tilt={TILTS[i]}
           isOpen={openIndex === i}
           bind:card={cards[i]}
-          onopen={() => (openIndex = i)}
+          onopen={() => (openGarden = garden)}
           {note}
         />
       {/each}
@@ -65,12 +71,13 @@
   </GardensCard>
 </section>
 
-{#if open && openIndex !== null && openCard}
+{#if openIndex >= 0 && openCard}
   <OpenGarden
-    garden={open.garden}
+    garden={gardens[openIndex].garden}
     card={openCard}
     tilt={TILTS[openIndex]}
     isNew={isSettling}
+    {ondelete}
     onclose={close}
   />
 {/if}

@@ -8,8 +8,9 @@
   import { showToast } from "../design-system";
   import { accountGardens, type AccountGardens } from "./account-gardens";
   import { browserGardenProblem } from "./browser-garden-problem";
+  import { deleteGarden, type DeleteResult } from "./delete-garden";
   import FirstVisit from "./first-visit.svelte";
-  import { isInAccount, type Garden } from "./garden";
+  import { isInAccount, isSameGarden, type Garden } from "./garden";
   import { gardenToShow } from "./garden-to-show";
   import LoadingGardens from "./loading-gardens.svelte";
   import { moveToAccount } from "./move-to-account";
@@ -21,6 +22,7 @@
   let browser = $state.raw(savedGarden());
   let isNew = $state(false);
   let isRetrying = $state(false);
+  let saving: Promise<AccountGardens> | undefined;
 
   const shown = $derived(
     gardenToShow(account, browser, { mayBeSignedIn: mayHaveCurrentSession() }),
@@ -51,7 +53,12 @@
     return takeJustSignedIn() ? saveBrowserGarden() : accountGardens();
   }
 
-  async function saveBrowserGarden(): Promise<AccountGardens> {
+  function saveBrowserGarden(): Promise<AccountGardens> {
+    saving = moveBrowserGarden();
+    return saving;
+  }
+
+  async function moveBrowserGarden(): Promise<AccountGardens> {
     const move = await moveToAccount();
     if (move.status !== "moved") return accountGardens();
 
@@ -68,6 +75,30 @@
     isRetrying = false;
 
     if (account.status === "signed-out") refreshSession();
+  }
+
+  async function deleteShown(garden: Garden, typedName: string): Promise<DeleteResult> {
+    await saving;
+
+    const mayBeSignedIn = mayHaveCurrentSession();
+    const result = await deleteGarden(garden, typedName, { mayBeSignedIn });
+    if (result.status === "deleted") {
+      showWithout(garden);
+      showToast("success", `${garden.name} was deleted.`);
+    }
+
+    return result;
+  }
+
+  function showWithout(deleted: Garden) {
+    browser = savedGarden();
+
+    if (account.status === "loaded") {
+      const gardens = account.gardens.filter((garden) => !isSameGarden(garden, deleted));
+      account = { status: "loaded", gardens };
+    } else {
+      refreshSession();
+    }
   }
 
   function shownGardens(garden: Garden) {
@@ -93,7 +124,7 @@
 <svelte:window onstorage={() => (browser = savedGarden())} />
 
 {#if shown.status === "found"}
-  <YourGardens gardens={shownGardens(shown.garden)} {isNew} {isRetrying} onretry={retry} />
+  <YourGardens gardens={shownGardens(shown.garden)} {isNew} {isRetrying} onretry={retry} ondelete={deleteShown} />
 {:else if shown.status === "loading"}
   <LoadingGardens />
 {:else if shown.status === "unavailable"}

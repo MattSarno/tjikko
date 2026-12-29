@@ -1,6 +1,7 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
   import type { HTMLInputAttributes } from "svelte/elements";
+  import { prefersReducedMotion } from "svelte/motion";
   import Hint from "./hint.svelte";
 
   type Props = Omit<HTMLInputAttributes, "type"> & {
@@ -29,6 +30,13 @@
   export function select() {
     input.focus();
     input.select();
+  }
+
+  export function jiggle() {
+    if (prefersReducedMotion.current) return;
+
+    const steps = [0, -8, 7, -5, 4, -2, 0].map((x) => ({ transform: `translateX(${x}px)` }));
+    input.animate(steps, { duration: 400, easing: "ease-out" });
   }
 </script>
 
@@ -66,6 +74,10 @@
 
   input[aria-invalid="true"] {
     border-color: var(--error);
+  }
+
+  input[aria-invalid="true"]:focus-visible {
+    outline-color: var(--error);
   }
 
   p {
