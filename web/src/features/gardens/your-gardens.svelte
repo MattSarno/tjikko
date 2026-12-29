@@ -1,10 +1,9 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { Card, Hint } from "../design-system";
   import { isInAccount, type Garden } from "./garden";
   import GardenFront from "./garden-front.svelte";
+  import GardensCard from "./gardens-card.svelte";
   import OpenGarden from "./open-garden.svelte";
-  import PottingBench from "./potting-bench.svelte";
 
   const TILT = -4;
 
@@ -26,15 +25,11 @@
 </script>
 
 <section inert={isOpen}>
-  <PottingBench>
-    <div class="label">
-      <Card>
-        <div>
-          <h1>Your gardens</h1>
-          <Hint>{isInAccount(garden) ? "Saved to your account." : "Saved in this browser."}</Hint>
-        </div>
-      </Card>
-    </div>
+  <GardensCard>
+    {#snippet heading()}
+      <h1>Your gardens</h1>
+      <p>{isInAccount(garden) ? "Saved to your account" : "Saved in this browser"}</p>
+    {/snippet}
     <button
       bind:this={card}
       class:hidden={isOpen}
@@ -44,7 +39,7 @@
     >
       <GardenFront {garden} />
     </button>
-  </PottingBench>
+  </GardensCard>
 </section>
 
 {#if card && isOpen}
@@ -52,14 +47,25 @@
 {/if}
 
 <style>
-  .label {
-    rotate: -1.5deg;
-    text-align: center;
+  h1 {
+    width: min-content;
+    margin: 0;
+    font-size: var(--huge-font-size);
+    font-weight: var(--extra-bold);
+    line-height: 1.05;
   }
 
-  h1 {
-    margin: 0;
-    font-size: var(--large-font-size);
+  p {
+    width: fit-content;
+    margin: var(--medium-space) 0 0;
+    padding: 0.25rem 0.75rem;
+    border: var(--chunky-outline) solid var(--ink);
+    border-radius: var(--pill-radius);
+    background: var(--surface);
+    box-shadow: var(--small-chunky-shadow);
+    font-size: var(--small-font-size);
+    font-weight: var(--bold);
+    rotate: -3deg;
   }
 
   button {
@@ -74,7 +80,7 @@
 
   button:focus-visible {
     outline: var(--chunky-focus);
-    outline-color: var(--on-banner);
+    outline-color: var(--accent-hover);
     outline-offset: calc(-1 * var(--chunky-outline));
   }
 
@@ -92,5 +98,17 @@
 
   .hidden {
     visibility: hidden;
+  }
+
+  @media (max-width: 84rem) {
+    h1 {
+      width: auto;
+    }
+  }
+
+  @media (max-width: 35rem) {
+    p {
+      margin-inline: auto;
+    }
   }
 </style>

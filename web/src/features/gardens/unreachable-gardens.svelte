@@ -1,11 +1,11 @@
 <script lang="ts">
   import { Button, Card } from "../design-system";
-  import PottingBench from "./potting-bench.svelte";
+  import GardensCard from "./gardens-card.svelte";
 
   let { onretry }: { onretry: () => void } = $props();
 </script>
 
-<PottingBench>
+<GardensCard>
   <Card>
     <div role="alert">
       <h1>We can't reach your garden right now</h1>
@@ -13,7 +13,7 @@
     </div>
     <Button type="button" onclick={onretry}>Try again</Button>
   </Card>
-</PottingBench>
+</GardensCard>
 
 <style>
   div {

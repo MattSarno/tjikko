@@ -14,14 +14,18 @@
   --banner-background: light-dark(#5b3f2b, #2a2019);
   --on-banner: light-dark(#f8ecd4, #f3e6cd);
   --peach: #f0a183;
+  --sky: #9fd3ea;
+  --sun: #f6d06a;
+  --leaf: #7fb58d;
+  --warm-surface: light-dark(var(--peach), #8a4a36);
   --error: light-dark(#a8412a, var(--peach));
-  --wood: light-dark(#d2a271, #7a5437);
-  --wood-gap: light-dark(#94663d, #3d281a);
 
   --font: system-ui, sans-serif;
   --small-font-size: 0.875rem;
   --large-font-size: 1.25rem;
+  --huge-font-size: clamp(2.25rem, 6vw, 4rem);
   --bold: 600;
+  --extra-bold: 800;
 
   --small-space: 0.5rem;
   --medium-space: 1rem;
@@ -33,6 +37,8 @@
   --border-width: 1px;
   --control-radius: 0.625rem;
   --card-radius: 1rem;
+  --big-card-radius: 2rem;
+  --pill-radius: 99px;
   --packet-width: 21rem;
   --small-packet-width: 13rem;
   --packet-shape: 3.25 / 4.5;
@@ -43,6 +49,8 @@
   --chunky-shadow:
     1px 1px 0 var(--ink), 2px 2px 0 var(--ink), 3px 3px 0 var(--ink), 4px 4px 0 var(--ink),
     5px 5px 0 var(--ink);
+  --big-chunky-shadow:
+    var(--chunky-shadow), 6px 6px 0 var(--ink), 7px 7px 0 var(--ink), 8px 8px 0 var(--ink);
   --small-chunky-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink), 3px 3px 0 var(--ink);
 
   --press-in: translate(3px, 3px);
