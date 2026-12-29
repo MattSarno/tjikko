@@ -44,6 +44,13 @@
     place-self: start;
   }
 
+  .heading > :global(h1) {
+    margin: 0;
+    font-size: var(--huge-font-size);
+    font-weight: var(--extra-bold);
+    line-height: 1.05;
+  }
+
   .spot {
     position: absolute;
     z-index: -1;

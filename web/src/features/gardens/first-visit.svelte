@@ -3,41 +3,47 @@
   import { cubicInOut } from "svelte/easing";
   import { Tween, prefersReducedMotion } from "svelte/motion";
   import { refreshSession } from "../accounts";
-  import { Button, Card } from "../design-system";
+  import { Button } from "../design-system";
   import FlippingPacket from "./flipping-packet.svelte";
   import type { Garden } from "./garden";
+  import GardensCard from "./gardens-card.svelte";
   import NewGardenForm from "./new-garden-form.svelte";
+  import PacketEdge from "./packet-edge.svelte";
   import PacketFront from "./packet-front.svelte";
   import SignInAgain from "./sign-in-again.svelte";
   import tomatoPlanter from "./tomato-planter.svg";
 
   const PICTURE_SHAPE = 340 / 471;
+  const PICTURE_TILT = 3;
+
+  type Size = { width: number; height: number };
 
   let { oncreated }: { oncreated: (garden: Garden) => void } = $props();
 
-  let page: HTMLElement;
-  let welcome: HTMLElement;
+  let picture: HTMLElement;
+  let pictureInside: HTMLElement;
   let packet = $state<HTMLElement>();
   let packetPicture = $state<HTMLElement>();
 
   let isCreating = $state(false);
   let isCancelling = $state(false);
   let signedOutGarden = $state.raw<Garden | null>(null);
-  let pageArea = $state.raw({ width: 0, height: 0 });
-  let packetArea = $state.raw({ x: 0, y: 0, width: 0, height: 0 });
+
+  let start = $state.raw({ x: 0, y: 0, outside: size(), inside: size() });
+  let end = $state.raw({ outside: size(), inside: size() });
 
   const isInstant = prefersReducedMotion.current;
-  const shrunk = new Tween(0, { duration: isInstant ? 0 : 650, easing: cubicInOut });
+  const moved = new Tween(0, { duration: isInstant ? 0 : 650, easing: cubicInOut });
   const turned = new Tween(0, { duration: isInstant ? 0 : 600, easing: cubicInOut });
 
-  const isInPacket = $derived(shrunk.current === 1);
-  const wordsOpacity = $derived(isCancelling ? shrunk.current * 20 - 19 : shrunk.current * 3 - 1);
+  const isInPacket = $derived(moved.current === 1);
+  const wordsOpacity = $derived(isCancelling ? moved.current * 20 - 19 : moved.current * 3 - 1);
 
   const pictureScale = $derived.by(() => {
-    const onPage = Math.min(pageArea.width, pageArea.height * PICTURE_SHAPE);
-    const onPacket = Math.max(packetArea.width, packetArea.height * PICTURE_SHAPE);
+    const atStart = Math.min(start.inside.width, start.inside.height * PICTURE_SHAPE);
+    const atEnd = Math.max(end.inside.width, end.inside.height * PICTURE_SHAPE);
 
-    return between(1, onPacket / onPage);
+    return between(1, atEnd / atStart);
   });
 
   async function open() {
@@ -45,7 +51,7 @@
     await tick();
 
     measure();
-    await shrunk.set(1);
+    await moved.set(1);
     await turned.set(1, { delay: isInstant ? 0 : 350 });
 
     packet?.querySelector("input")?.focus();
@@ -58,12 +64,12 @@
     await turned.set(0);
 
     measure();
-    await shrunk.set(0);
+    await moved.set(0);
 
     isCreating = false;
     isCancelling = false;
     await tick();
-    welcome?.querySelector("button")?.focus();
+    picture?.querySelector("button")?.focus();
   }
 
   function staySignedOut(garden: Garden) {
@@ -72,148 +78,236 @@
   }
 
   function measure() {
-    if (!packetPicture) return;
+    if (!packet || !packetPicture) return;
 
-    const emptyPageHeight = parseFloat(getComputedStyle(page).minHeight);
-    pageArea = { width: page.clientWidth, height: emptyPageHeight };
+    const from = center(picture);
+    const to = center(packet);
 
-    const { left, top } = page.getBoundingClientRect();
-    const area = packetPicture.getBoundingClientRect();
-
-    packetArea = {
-      x: area.left + area.width / 2 - left - pageArea.width / 2,
-      y: area.top + area.height / 2 - top - pageArea.height / 2,
-      width: area.width,
-      height: area.height,
+    start = {
+      x: from.x - to.x,
+      y: from.y - to.y,
+      outside: size(picture),
+      inside: size(pictureInside),
     };
+    end = { outside: size(packet), inside: size(packetPicture) };
   }
 
-  function between(onPage: number, onPacket: number): number {
-    return onPage + (onPacket - onPage) * shrunk.current;
+  function center(element: HTMLElement) {
+    const { left, top, width, height } = element.getBoundingClientRect();
+
+    return { x: left + width / 2, y: top + height / 2 };
   }
 
-  function trimmed(onPage: number, onPacket: number): string {
-    return `${(onPage - between(onPage, onPacket) / pictureScale) / 2}px`;
+  function size(element?: HTMLElement): Size {
+    return { width: element?.offsetWidth ?? 0, height: element?.offsetHeight ?? 0 };
+  }
+
+  function between(atStart: number, atEnd: number): number {
+    return atStart + (atEnd - atStart) * moved.current;
+  }
+
+  function trimmed(atStart: number, atEnd: number): string {
+    return `${(atStart - between(atStart, atEnd) / pictureScale) / 2}px`;
   }
 </script>
 
-<section bind:this={page}>
-  {#if isCreating}
-    <div class="packet" bind:this={packet} inert={turned.current < 1}>
-      <FlippingPacket turned={turned.current}>
-        {#snippet front()}
-          <PacketFront name="New garden" {wordsOpacity} bind:picture={packetPicture} />
-        {/snippet}
-        {#snippet back()}
-          {#if signedOutGarden}
-            {@const garden = signedOutGarden}
-            <SignInAgain {garden} onnotnow={() => staySignedOut(garden)} />
-          {:else}
-            <NewGardenForm
-              {oncreated}
-              onsignedout={(garden) => (signedOutGarden = garden)}
-              oncancel={cancel}
-            />
-          {/if}
-        {/snippet}
-      </FlippingPacket>
-    </div>
-  {/if}
-  <img
-    class:moving={isCreating}
-    class:hidden={isInPacket}
-    src={tomatoPlanter}
-    alt=""
-    style:width={isCreating ? `${pageArea.width}px` : null}
-    style:height={isCreating ? `${pageArea.height}px` : null}
-    style:transform={isCreating
-      ? `translate(${between(0, packetArea.x)}px, ${between(0, packetArea.y)}px) scale(${pictureScale})`
-      : null}
-    style:clip-path={isCreating
-      ? `inset(${trimmed(pageArea.height, packetArea.height)} ${trimmed(pageArea.width, packetArea.width)} round calc((var(--card-radius) - var(--chunky-outline)) * ${shrunk.current / pictureScale}))`
-      : null}
-  />
-  <div
-    class="welcome"
-    class:hidden={isInPacket}
-    bind:this={welcome}
-    inert={isCreating}
-    style:opacity={1 - shrunk.current * 3}
-  >
-    <Card>
+{#snippet sign()}
+  <Button type="button" onclick={open}>Create a garden</Button>
+{/snippet}
+
+<section inert={isCreating}>
+  <GardensCard>
+    {#snippet heading()}
       <h1>Every garden starts somewhere</h1>
       <p>Give yours a name and a growing season.</p>
-      <Button type="button" onclick={open}>Create a garden</Button>
-    </Card>
-  </div>
+    {/snippet}
+    <div
+      class="picture"
+      class:hidden={isCreating}
+      bind:this={picture}
+      style:rotate="{PICTURE_TILT}deg"
+    >
+      <PacketEdge>
+        <div class="inside" bind:this={pictureInside}><img src={tomatoPlanter} alt="" /></div>
+      </PacketEdge>
+      <div class="sign">{@render sign()}</div>
+    </div>
+  </GardensCard>
 </section>
 
+{#if isCreating}
+  <div
+    class="new-garden"
+    class:moving={!isInPacket}
+    style:background="color-mix(in srgb, var(--background) {moved.current * 100}%, transparent)"
+  >
+    <div class="place">
+      <div
+        class="packet"
+        class:hidden={!isInPacket}
+        bind:this={packet}
+        inert={turned.current < 1}
+      >
+        <FlippingPacket turned={turned.current}>
+          {#snippet front()}
+            <PacketFront name="New garden" bind:picture={packetPicture} />
+          {/snippet}
+          {#snippet back()}
+            {#if signedOutGarden}
+              {@const garden = signedOutGarden}
+              <SignInAgain {garden} onnotnow={() => staySignedOut(garden)} />
+            {:else}
+              <NewGardenForm
+                {oncreated}
+                onsignedout={(garden) => (signedOutGarden = garden)}
+                oncancel={cancel}
+              />
+            {/if}
+          {/snippet}
+        </FlippingPacket>
+      </div>
+      {#if !isInPacket}
+        <div
+          class="moving-packet"
+          inert
+          style:width="{between(start.outside.width, end.outside.width)}px"
+          style:height="{between(start.outside.height, end.outside.height)}px"
+          style:transform="translate(-50%, -50%) translate({between(start.x, 0)}px, {between(
+            start.y,
+            0,
+          )}px) rotate({between(PICTURE_TILT, 0)}deg)"
+          style:--card-radius="{between(2, 1)}rem"
+        >
+          <PacketFront name="New garden" {wordsOpacity} />
+          <img
+            src={tomatoPlanter}
+            alt=""
+            style:width="{start.inside.width}px"
+            style:height="{start.inside.height}px"
+            style:transform="translate(-50%, -50%) scale({pictureScale})"
+            style:clip-path="inset({trimmed(start.inside.height, end.inside.height)} {trimmed(
+              start.inside.width,
+              end.inside.width,
+            )} round calc((var(--card-radius) - var(--chunky-outline)) / {pictureScale}))"
+          />
+          <div class="sign" style:opacity={1 - moved.current * 3}>{@render sign()}</div>
+        </div>
+      {/if}
+    </div>
+  </div>
+{/if}
+
 <style>
-  section {
+  :global(html:has(.new-garden)) {
+    overflow: hidden;
+  }
+
+  h1 {
+    max-width: 28rem;
+  }
+
+  p {
+    margin: var(--large-space) 0 0;
+    font-size: var(--large-font-size);
+  }
+
+  .picture {
+    --card-radius: var(--big-card-radius);
+
     position: relative;
-    isolation: isolate;
-    display: grid;
-    place-items: center;
-    min-height: calc(100dvh - var(--header-height));
-    box-sizing: border-box;
-    margin: calc(-1 * var(--large-space));
-    padding: var(--large-space);
-    overflow: clip;
+    width: min(30rem, 100%);
+    aspect-ratio: 4 / 3;
   }
 
-  .packet,
-  .welcome {
-    grid-area: 1 / 1;
+  .picture > :global(.edge) {
+    position: absolute;
+    inset: 0;
   }
 
-  .packet {
-    width: min(var(--packet-width), 100%);
-  }
-
-  .welcome {
+  .inside {
     position: relative;
+    overflow: hidden;
+  }
+
+  .inside img {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+  }
+
+  .sign {
+    position: absolute;
+    z-index: 2;
+    top: 1.5rem;
+    left: 50%;
+    translate: -50% 0;
+    white-space: nowrap;
   }
 
   .hidden {
     visibility: hidden;
   }
 
-  img {
-    position: absolute;
+  .new-garden {
+    position: fixed;
     inset: 0;
-    width: 100%;
-    height: 100%;
+    display: grid;
+    grid-template-rows: 1fr auto 1fr;
+    padding: var(--medium-space);
+    padding-top: calc(var(--header-height) + var(--medium-space));
+    overflow: auto;
   }
 
   .moving {
+    overflow: hidden;
+  }
+
+  .place {
+    position: relative;
+    grid-row: 2;
+    justify-self: center;
+    width: min(var(--packet-width), 100%);
+  }
+
+  .moving-packet {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    will-change: transform;
+  }
+
+  .moving-packet > img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
     will-change: transform, clip-path;
   }
 
-  h1,
-  p {
-    margin: 0;
+  .moving-packet :global(.front > img) {
+    visibility: hidden;
   }
 
-  h1 {
-    font-size: var(--large-font-size);
+  @media (max-width: 84rem) {
+    h1 {
+      max-width: none;
+    }
+  }
+
+  @media (max-width: 45rem) {
+    .picture {
+      align-self: start;
+      margin-top: -1.75rem;
+    }
   }
 
   @media (max-width: 35rem) {
-    .welcome {
-      align-self: start;
-    }
-
-    .welcome > :global(div) {
-      gap: var(--small-space);
-      padding: var(--medium-space);
-    }
-
-    h1 {
+    p {
+      margin-top: var(--medium-space);
       font-size: inherit;
     }
 
-    p {
-      font-size: var(--small-font-size);
+    .picture {
+      aspect-ratio: 1;
     }
   }
 </style>

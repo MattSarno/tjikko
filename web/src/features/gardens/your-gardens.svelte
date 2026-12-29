@@ -49,10 +49,6 @@
 <style>
   h1 {
     width: min-content;
-    margin: 0;
-    font-size: var(--huge-font-size);
-    font-weight: var(--extra-bold);
-    line-height: 1.05;
   }
 
   p {
