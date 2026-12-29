@@ -53,6 +53,7 @@
     var(--chunky-shadow), 6px 6px 0 var(--ink), 7px 7px 0 var(--ink), 8px 8px 0 var(--ink);
   --small-chunky-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink), 3px 3px 0 var(--ink);
 
+  --lift: translate(-3px, -3px);
   --press-in: translate(3px, 3px);
   --pressed-chunky-shadow: 1px 1px 0 var(--ink), 2px 2px 0 var(--ink);
 

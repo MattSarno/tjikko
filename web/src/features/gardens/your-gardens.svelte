@@ -79,13 +79,22 @@
   }
 
   button:focus-visible {
+    outline: none;
+  }
+
+  button:focus-visible > :global(.edge) {
     outline: var(--chunky-focus);
     outline-color: var(--accent-hover);
     outline-offset: calc(-1 * var(--chunky-outline));
+    box-shadow: var(--big-chunky-shadow);
+    transform: var(--lift);
   }
 
-  button:hover {
-    transform: translate(-1px, -1px);
+  @media (hover: hover) {
+    button:hover > :global(.edge) {
+      box-shadow: var(--big-chunky-shadow);
+      transform: var(--lift);
+    }
   }
 
   button:active {
@@ -94,6 +103,7 @@
 
   button:active > :global(.edge) {
     box-shadow: var(--pressed-chunky-shadow);
+    transform: none;
   }
 
   .hidden {
