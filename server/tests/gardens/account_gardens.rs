@@ -30,6 +30,24 @@ const NAMELESS: &str = r#"{
     "today": "2026-12-27"
 }"#;
 
+const BACKYARD_IN_BROWSER: &str = r#"{
+    "name": "Backyard",
+    "growingSeason": { "start": "10-01", "end": "04-05" },
+    "seasons": [{ "start": "2024-10-01", "end": "2025-04-05" }]
+}"#;
+
+const PATIO_IN_BROWSER: &str = r#"{
+    "name": "Patio",
+    "growingSeason": { "start": "05-15", "end": "10-01" },
+    "seasons": [{ "start": "2025-05-15", "end": "2025-10-01" }]
+}"#;
+
+const NAMELESS_IN_BROWSER: &str = r#"{
+    "name": "",
+    "growingSeason": { "start": "10-01", "end": "04-05" },
+    "seasons": [{ "start": "2024-10-01", "end": "2025-04-05" }]
+}"#;
+
 #[derive(Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 struct Garden {
@@ -43,6 +61,11 @@ struct Garden {
 struct Dates {
     start: String,
     end: String,
+}
+
+#[derive(Deserialize)]
+struct Refusal {
+    problem: String,
 }
 
 #[sqlx::test]
@@ -149,6 +172,144 @@ async fn failed_load_is_reported(pool: PgPool) {
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }
 
+#[sqlx::test]
+async fn browser_garden_is_saved_to_account(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+
+    let saved = created(save_browser_garden(&pool, &fern, BACKYARD_IN_BROWSER).await).await;
+    assert!(saved.id.is_some(), "the garden has no ID");
+
+    let gardens = gardens(&pool, &fern).await;
+    assert_eq!(gardens, [saved]);
+    assert_eq!(gardens[0].name, "Backyard");
+    assert_eq!(gardens[0].growing_season, dates("10-01", "04-05"));
+    assert_eq!(gardens[0].seasons, [dates("2024-10-01", "2025-04-05")]);
+}
+
+#[sqlx::test]
+async fn trying_again_never_saves_a_second_copy(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let first = created(save_browser_garden(&pool, &fern, PATIO_IN_BROWSER).await).await;
+    let again = created(save_browser_garden(&pool, &fern, PATIO_IN_BROWSER).await).await;
+    assert_eq!(again, first);
+    assert_eq!(gardens(&pool, &fern).await, [first]);
+
+    let basil = sign_in(&pool, "basil").await;
+    let first = created(create_garden(&pool, &basil, PATIO).await).await;
+    let again = created(create_garden(&pool, &basil, PATIO).await).await;
+    assert_eq!(again, first);
+    assert_eq!(gardens(&pool, &basil).await, [first]);
+}
+
+#[sqlx::test]
+async fn full_account_refuses_another_garden(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let backyard = created(save_browser_garden(&pool, &fern, BACKYARD_IN_BROWSER).await).await;
+
+    let other_name = BACKYARD_IN_BROWSER.replace("Backyard", "Front yard");
+    let response = save_browser_garden(&pool, &fern, &other_name).await;
+    assert_refused(response, StatusCode::CONFLICT, "account-full").await;
+
+    let other_year = create_garden(&pool, &fern, BACKYARD).await;
+    assert_refused(other_year, StatusCode::CONFLICT, "account-full").await;
+
+    assert_eq!(gardens(&pool, &fern).await, [backyard]);
+}
+
+#[sqlx::test]
+async fn saving_two_gardens_at_once_keeps_one(pool: PgPool) {
+    for gardener in ["fern", "basil", "sage", "clover", "ivy"] {
+        let cookie = sign_in(&pool, gardener).await;
+
+        let (backyard, patio) = tokio::join!(
+            save_browser_garden(&pool, &cookie, BACKYARD_IN_BROWSER),
+            create_garden(&pool, &cookie, PATIO),
+        );
+
+        let (saved, refused) = if backyard.status() == StatusCode::OK {
+            (backyard, patio)
+        } else {
+            (patio, backyard)
+        };
+        assert_refused(refused, StatusCode::CONFLICT, "account-full").await;
+        assert_eq!(gardens(&pool, &cookie).await, [created(saved).await]);
+    }
+}
+
+#[sqlx::test]
+async fn two_tabs_can_save_same_garden_at_once(pool: PgPool) {
+    for gardener in ["fern", "basil", "sage", "clover", "ivy"] {
+        let cookie = sign_in(&pool, gardener).await;
+
+        let (one_tab, other_tab) = tokio::join!(
+            save_browser_garden(&pool, &cookie, BACKYARD_IN_BROWSER),
+            save_browser_garden(&pool, &cookie, BACKYARD_IN_BROWSER),
+        );
+
+        let saved = created(one_tab).await;
+        assert_eq!(created(other_tab).await, saved);
+        assert_eq!(gardens(&pool, &cookie).await, [saved]);
+    }
+}
+
+#[sqlx::test]
+async fn signed_out_browser_garden_stays_in_browser(pool: PgPool) {
+    let ended = sign_in(&pool, "fern").await;
+    sign_out(&pool, &ended).await;
+
+    let garden = created(save_browser_garden(&pool, &ended, BACKYARD_IN_BROWSER).await).await;
+    assert_eq!(garden.id, None);
+
+    let fern = sign_in(&pool, "fern").await;
+    assert_eq!(gardens(&pool, &fern).await, []);
+}
+
+#[sqlx::test]
+async fn browser_garden_cannot_claim_someone_elses(pool: PgPool) {
+    let basil = sign_in(&pool, "basil").await;
+    let basils = created(save_browser_garden(&pool, &basil, BACKYARD_IN_BROWSER).await).await;
+    let stolen_id = basils.id.unwrap();
+
+    let fern = sign_in(&pool, "fern").await;
+    let claiming = BACKYARD_IN_BROWSER.replacen('{', &format!(r#"{{ "id": {stolen_id},"#), 1);
+    let ferns = created(save_browser_garden(&pool, &fern, &claiming).await).await;
+
+    assert_ne!(ferns.id, Some(stolen_id));
+    assert_eq!(gardens(&pool, &fern).await, [ferns]);
+    assert_eq!(gardens(&pool, &basil).await, [basils]);
+}
+
+#[sqlx::test]
+async fn browser_garden_season_must_fit_growing_season(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let season = r#"{ "start": "2024-10-01", "end": "2025-04-05" }"#;
+
+    for seasons in [
+        "",
+        &format!("{season}, {season}"),
+        r#"{ "start": "2024-10-02", "end": "2025-04-05" }"#,
+        r#"{ "start": "2023-10-01", "end": "2025-04-05" }"#,
+        r#"{ "start": "2024-10-01", "end": "2025-04-31" }"#,
+        r#"{ "start": "1998-10-01", "end": "1999-04-05" }"#,
+    ] {
+        let garden = BACKYARD_IN_BROWSER.replace(season, seasons);
+        let response = save_browser_garden(&pool, &fern, &garden).await;
+        assert_refused(response, StatusCode::BAD_REQUEST, "season-not-allowed").await;
+    }
+
+    assert_eq!(gardens(&pool, &fern).await, []);
+}
+
+#[sqlx::test]
+async fn refused_browser_garden_is_not_saved(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+
+    let response = save_browser_garden(&pool, &fern, NAMELESS_IN_BROWSER).await;
+
+    assert_refused(response, StatusCode::BAD_REQUEST, "name-missing").await;
+    assert_eq!(gardens(&pool, &fern).await, []);
+}
+
 async fn sign_in(pool: &PgPool, gardener: &str) -> String {
     let email = format!("{gardener}@example.com");
     let session_id = start_session(pool, gardener, &email).await.unwrap();
@@ -187,6 +348,17 @@ async fn create_garden(pool: &PgPool, cookie: &str, garden: &'static str) -> Res
     send(pool, request).await
 }
 
+async fn save_browser_garden(pool: &PgPool, cookie: &str, garden: &str) -> Response {
+    let request = Request::post("/api/gardens")
+        .header("Sec-Fetch-Site", "same-origin")
+        .header(COOKIE, cookie)
+        .header(CONTENT_TYPE, "application/json")
+        .body(Body::from(garden.to_string()))
+        .unwrap();
+
+    send(pool, request).await
+}
+
 async fn get_gardens(pool: &PgPool, cookie: &str) -> Response {
     let request = Request::get("/api/gardens")
         .header(COOKIE, cookie)
@@ -220,6 +392,14 @@ async fn gardens(pool: &PgPool, cookie: &str) -> Vec<Garden> {
 
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
     Json::from_bytes(&body).unwrap().0
+}
+
+async fn assert_refused(response: Response, status: StatusCode, problem: &str) {
+    assert_eq!(response.status(), status, "for {problem}");
+
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let refusal: Refusal = Json::from_bytes(&body).unwrap().0;
+    assert_eq!(refusal.problem, problem);
 }
 
 fn dates(start: &str, end: &str) -> Dates {
