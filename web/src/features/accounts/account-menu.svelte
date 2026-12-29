@@ -65,9 +65,10 @@
     max-width: calc(100% - 2 * var(--large-space));
     margin: var(--small-space) 0 0;
     padding: var(--small-space);
-    border: var(--border-width) solid var(--line);
+    border: var(--chunky-outline) solid var(--ink);
     border-radius: var(--card-radius);
     background: var(--surface);
+    box-shadow: var(--chunky-shadow);
     color: inherit;
   }
 
