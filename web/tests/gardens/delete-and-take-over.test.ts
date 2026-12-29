@@ -36,6 +36,24 @@ test("waiting browser garden takes the deleted one's place", async () => {
   expect(savedGarden()).toEqual({ status: "none" });
 });
 
+test("gardener is shown the delete before the waiting garden is saved", async () => {
+  saveGarden(PATIO);
+  const steps = serverAnswers({
+    DELETE: new Response(null, { status: 204 }),
+    POST: Response.json(ACCOUNT_PATIO),
+  });
+  const ondeleted = async () => {
+    await Promise.resolve();
+    steps.push("shown");
+  };
+
+  await deleteAndTakeOver(ACCOUNT_BACKYARD, "Patio", { ...SIGNED_IN, ondeleted });
+  expect(steps).toEqual([]);
+
+  await deleteAndTakeOver(ACCOUNT_BACKYARD, "Backyard", { ...SIGNED_IN, ondeleted });
+  expect(steps).toEqual(["DELETE /api/gardens/7", "shown", "POST /api/gardens"]);
+});
+
 test("nothing takes over when no garden is waiting", async () => {
   serverAnswers({ DELETE: new Response(null, { status: 204 }) });
 
