@@ -1,6 +1,5 @@
 mod add_season;
 mod add_to_account;
-mod calendar;
 mod delete_garden;
 mod garden;
 mod garden_error;

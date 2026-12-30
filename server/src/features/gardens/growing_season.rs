@@ -1,9 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use super::{
-    calendar::{Date, MonthDay},
-    garden_error::GardenError,
-};
+use super::garden_error::GardenError;
+use crate::features::time::{Date, MonthDay};
 
 #[derive(PartialEq, Serialize, sqlx::FromRow)]
 pub struct GrowingSeason {

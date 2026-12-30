@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 
 use super::{
-    calendar::Date,
     garden_error::GardenError,
     growing_season::{GrowingSeason, Season},
     load_gardens::load_seasons,
@@ -14,7 +13,7 @@ use super::{
     season_limit::can_add_season,
     today::check_today,
 };
-use crate::features::accounts::CurrentUser;
+use crate::features::{accounts::CurrentUser, time::Date};
 
 #[derive(Deserialize)]
 pub struct SeasonsToGet {
