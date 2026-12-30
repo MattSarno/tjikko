@@ -26,7 +26,7 @@ pub struct GardenSeasons {
 impl GardenSeasons {
     pub fn new(growing_season: &GrowingSeason, seasons: Vec<Season>, today: Date) -> Self {
         let next = growing_season.next_season(&seasons, today);
-        let next = can_add_season(&next, &seasons, today).then_some(next);
+        let next = can_add_season(&next, growing_season, &seasons, today).then_some(next);
 
         Self { seasons, next }
     }

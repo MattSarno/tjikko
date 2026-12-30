@@ -39,6 +39,23 @@ impl GrowingSeason {
             .ok_or(GardenError::SeasonNotAllowed)
     }
 
+    pub fn check_seasons(&self, sent: &[Dates]) -> Result<Vec<Season>, GardenError> {
+        let mut seasons: Vec<Season> = Vec::new();
+        for dates in sent {
+            let season = self.check_season(dates)?;
+            if seasons.last().is_some_and(|last| last.end >= season.end) {
+                return Err(GardenError::SeasonNotAllowed);
+            }
+            seasons.push(season);
+        }
+
+        if seasons.is_empty() {
+            return Err(GardenError::SeasonNotAllowed);
+        }
+
+        Ok(seasons)
+    }
+
     pub fn next_season(&self, saved_seasons: &[Season], today: Date) -> Season {
         let not_over_yet = self.season_for(today);
 

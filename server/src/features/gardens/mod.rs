@@ -1,5 +1,6 @@
 mod add_season;
 mod add_to_account;
+mod browser_seasons;
 mod delete_garden;
 mod garden;
 mod garden_error;
@@ -15,6 +16,7 @@ mod season_error;
 mod season_limit;
 
 use add_season::add_season;
+use browser_seasons::browser_seasons;
 use delete_garden::delete_garden;
 use get_gardens::get_gardens;
 use get_seasons::get_seasons;

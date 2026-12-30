@@ -1,10 +1,16 @@
-use super::growing_season::Season;
+use super::growing_season::{GrowingSeason, Season};
 use crate::features::time::Date;
 
 const SEASONS_AHEAD: usize = 1;
 
-pub fn can_add_season(season: &Season, saved_seasons: &[Season], today: Date) -> bool {
+pub fn can_add_season(
+    season: &Season,
+    growing_season: &GrowingSeason,
+    saved_seasons: &[Season],
+    today: Date,
+) -> bool {
     let has_begun = season.start <= today;
+    let is_next = *season == growing_season.next_season(saved_seasons, today);
     let mut seasons_ahead = 0;
     for saved in saved_seasons {
         if saved.start > today {
@@ -12,5 +18,5 @@ pub fn can_add_season(season: &Season, saved_seasons: &[Season], today: Date) ->
         }
     }
 
-    has_begun || seasons_ahead < SEASONS_AHEAD
+    has_begun || (is_next && seasons_ahead < SEASONS_AHEAD)
 }

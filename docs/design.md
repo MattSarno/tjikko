@@ -25,7 +25,8 @@ Tjikko is a web app with two parts: a server that owns the data and the logic, a
 - Deleting a garden erases it and its seasons for good. Nothing is kept to bring back.
 - Deleting asks for the garden's name first. If the account and the browser both have the same garden, it is deleted from both. If the account can't be checked, nothing is deleted.
 - When the account's garden is deleted, a different one waiting in the browser moves to the account by itself.
-- Without an account, a garden is saved only in the browser. The server never keeps a copy.
+- Without an account, a garden is saved only in the browser. The server never keeps a copy, even when it works out the garden's next season.
+- A garden's seasons are planned in order, up to a limit set by one constant. The server checks this when a season is added and when a browser garden moves to an account.
 - Signing in moves the browser's garden to the account. If there is no room or the save fails, it stays in the browser with a note saying so.
 
 ## Accounts
