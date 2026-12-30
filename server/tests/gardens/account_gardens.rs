@@ -187,6 +187,24 @@ async fn browser_garden_is_saved_to_account(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn browser_garden_brings_all_its_seasons(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let garden = with_seasons(&[("2024-10-01", "2025-04-05"), ("2026-10-01", "2027-04-05")]);
+
+    let saved = created(save_browser_garden(&pool, &fern, &garden).await).await;
+
+    let gardens = gardens(&pool, &fern).await;
+    assert_eq!(gardens, [saved]);
+    assert_eq!(
+        gardens[0].seasons,
+        [
+            dates("2024-10-01", "2025-04-05"),
+            dates("2026-10-01", "2027-04-05")
+        ]
+    );
+}
+
+#[sqlx::test]
 async fn trying_again_never_saves_a_second_copy(pool: PgPool) {
     let fern = sign_in(&pool, "fern").await;
     let first = created(save_browser_garden(&pool, &fern, PATIO_IN_BROWSER).await).await;
@@ -294,6 +312,21 @@ async fn browser_garden_season_must_fit_growing_season(pool: PgPool) {
     ] {
         let garden = BACKYARD_IN_BROWSER.replace(season, seasons);
         let response = save_browser_garden(&pool, &fern, &garden).await;
+        assert_refused(response, StatusCode::BAD_REQUEST, "season-not-allowed").await;
+    }
+
+    assert_eq!(gardens(&pool, &fern).await, []);
+}
+
+#[sqlx::test]
+async fn every_browser_season_is_checked(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let first = ("2024-10-01", "2025-04-05");
+    let second = ("2025-10-01", "2026-04-05");
+    let misfit = ("2025-10-02", "2026-04-05");
+
+    for seasons in [[first, misfit], [second, first]] {
+        let response = save_browser_garden(&pool, &fern, &with_seasons(&seasons)).await;
         assert_refused(response, StatusCode::BAD_REQUEST, "season-not-allowed").await;
     }
 
@@ -470,6 +503,18 @@ async fn assert_refused(response: Response, status: StatusCode, problem: &str) {
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
     let refusal: Refusal = Json::from_bytes(&body).unwrap().0;
     assert_eq!(refusal.problem, problem);
+}
+
+fn with_seasons(seasons: &[(&str, &str)]) -> String {
+    let mut all = Vec::new();
+    for (start, end) in seasons {
+        all.push(format!(r#"{{ "start": "{start}", "end": "{end}" }}"#));
+    }
+
+    BACKYARD_IN_BROWSER.replace(
+        r#"{ "start": "2024-10-01", "end": "2025-04-05" }"#,
+        &all.join(", "),
+    )
 }
 
 fn dates(start: &str, end: &str) -> Dates {
