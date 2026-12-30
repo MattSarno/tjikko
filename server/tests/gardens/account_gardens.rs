@@ -8,9 +8,9 @@ use axum::{
     response::Response,
 };
 use serde::Deserialize;
-use server::features::accounts::start_session;
 use sqlx::PgPool;
-use tower::ServiceExt;
+
+use crate::browser::{break_table, send, sign_in, sign_out};
 
 const BACKYARD: &str = r#"{
     "name": "Backyard",
@@ -388,33 +388,6 @@ async fn failed_delete_keeps_whole_garden(pool: PgPool) {
     assert_eq!(gardens(&pool, &fern).await, [backyard]);
 }
 
-async fn sign_in(pool: &PgPool, gardener: &str) -> String {
-    let email = format!("{gardener}@example.com");
-    let session_id = start_session(pool, gardener, &email).await.unwrap();
-
-    format!("__Host-session={}", session_id.to_cookie().value())
-}
-
-async fn sign_out(pool: &PgPool, cookie: &str) {
-    let request = Request::delete("/api/session")
-        .header("Sec-Fetch-Site", "same-origin")
-        .header(COOKIE, cookie)
-        .body(Body::empty())
-        .unwrap();
-
-    let response = send(pool, request).await;
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
-}
-
-async fn break_table(pool: &PgPool, table: &str) {
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "DROP TABLE IF EXISTS {table} CASCADE"
-    )))
-    .execute(pool)
-    .await
-    .unwrap();
-}
-
 async fn refuse_deleting_gardens(pool: &PgPool) {
     sqlx::raw_sql(
         "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql
@@ -474,17 +447,6 @@ async fn get_gardens(pool: &PgPool, cookie: &str) -> Response {
         .unwrap();
 
     send(pool, request).await
-}
-
-async fn send(pool: &PgPool, request: Request<Body>) -> Response {
-    let app = server::app(
-        pool.clone(),
-        "http://localhost:5173".to_string(),
-        "http://localhost:1/unused".to_string(),
-        None,
-    );
-
-    app.oneshot(request).await.unwrap()
 }
 
 async fn created(response: Response) -> Garden {
