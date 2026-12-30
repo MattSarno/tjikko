@@ -19,6 +19,7 @@ Tjikko is a web app with two parts: a server that owns the data and the logic, a
 ## Gardens
 
 - The server checks every new garden and works out its first season.
+- The server works out today's date from its own clock and the time zone the browser sends, so a device with the wrong date still works. Without a time zone, it uses UTC.
 - With an account, new gardens are saved to it, not the browser.
 - An account holds one garden for now. The server refuses a second, but saving the same garden again is fine.
 - Deleting a garden erases it and its seasons for good. Nothing is kept to bring back.

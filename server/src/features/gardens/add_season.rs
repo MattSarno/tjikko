@@ -2,7 +2,6 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
 
 use super::{
@@ -12,32 +11,23 @@ use super::{
     load_gardens::load_seasons,
     season_error::SeasonError,
     season_limit::can_add_season,
-    today::check_today,
 };
-use crate::features::accounts::CurrentUser;
-
-#[derive(Deserialize)]
-pub struct SeasonToAdd {
-    #[serde(flatten)]
-    dates: Dates,
-    today: String,
-}
+use crate::features::{accounts::CurrentUser, time::Today};
 
 pub async fn add_season(
     CurrentUser(user): CurrentUser,
     State(pool): State<PgPool>,
     Path(garden_id): Path<i64>,
-    Json(sent): Json<SeasonToAdd>,
+    Today(today): Today,
+    Json(sent): Json<Dates>,
 ) -> Result<Json<GardenSeasons>, SeasonError> {
-    let today = check_today(&sent.today)?;
-
     let mut transaction = pool.begin().await?;
     wait_for_other_seasons(&mut transaction, user.id, garden_id).await?;
 
     let growing_season = load_growing_season(&mut transaction, user.id, garden_id).await?;
     let seasons = load_seasons(&mut transaction, garden_id).await?;
 
-    let season = growing_season.check_season(&sent.dates)?;
+    let season = growing_season.check_season(&sent)?;
     if seasons.contains(&season) {
         return Ok(Json(GardenSeasons::new(&growing_season, seasons, today)));
     }

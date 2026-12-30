@@ -1,6 +1,6 @@
 use std::{env, process::exit};
 
-use server::LISTENING_ON;
+use server::{LISTENING_ON, features::time::Clock};
 use sqlx::{Connection, PgConnection, PgPool};
 
 #[tokio::main]
@@ -42,6 +42,7 @@ async fn start_server() -> Result<(), String> {
             application_url,
             auth_provider_url,
             visitor_address_header,
+            Clock::Real,
         ),
     )
     .await

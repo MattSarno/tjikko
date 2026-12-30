@@ -1,7 +1,7 @@
 pub mod features;
 
 use axum::{
-    Router,
+    Extension, Router,
     middleware::{from_fn_with_state, map_response},
     routing::get,
 };
@@ -9,7 +9,7 @@ use sqlx::PgPool;
 
 use features::{
     accounts, csrf_protection::refuse_other_websites, gardens, request_limits::limit_requests,
-    response_storage::never_store, sign_in_codes::SignInCodes,
+    response_storage::never_store, sign_in_codes::SignInCodes, time::Clock,
 };
 
 pub const LISTENING_ON: &str = "Listening on ";
@@ -23,6 +23,7 @@ pub fn app(
     application_url: String,
     neon_url: String,
     visitor_address_header: Option<String>,
+    clock: Clock,
 ) -> Router {
     let router = Router::new().route("/api/version", get(version));
 
@@ -35,6 +36,7 @@ pub fn app(
         .route("/health", get(health))
         .layer(from_fn_with_state(application_url, refuse_other_websites))
         .layer(map_response(never_store))
+        .layer(Extension(clock))
         .with_state(pool)
 }
 

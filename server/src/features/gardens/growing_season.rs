@@ -1,7 +1,11 @@
+use std::ops::RangeInclusive;
+
 use serde::{Deserialize, Serialize};
 
 use super::garden_error::GardenError;
 use crate::features::time::{Date, MonthDay};
+
+const YEARS_ALLOWED: RangeInclusive<u32> = 2000..=9998;
 
 #[derive(PartialEq, Serialize, sqlx::FromRow)]
 pub struct GrowingSeason {
@@ -25,10 +29,12 @@ impl GrowingSeason {
 
     pub fn check_season(&self, dates: &Dates) -> Result<Season, GardenError> {
         let start = Date::parse(&dates.start).ok_or(GardenError::SeasonNotAllowed)?;
-        let end = Date::parse_in_allowed_years(&dates.end).ok_or(GardenError::SeasonNotAllowed)?;
+        let end = Date::parse(&dates.end).ok_or(GardenError::SeasonNotAllowed)?;
         let season = Season { start, end };
 
-        (season == self.season_for(end))
+        let is_allowed = YEARS_ALLOWED.contains(&end.year) && season == self.season_for(end);
+
+        is_allowed
             .then_some(season)
             .ok_or(GardenError::SeasonNotAllowed)
     }

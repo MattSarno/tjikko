@@ -6,7 +6,7 @@ use axum::{
     },
     response::Response,
 };
-use server::features::accounts::start_session;
+use server::features::{accounts::start_session, time::Clock};
 use sqlx::PgPool;
 use tower::ServiceExt;
 
@@ -18,6 +18,7 @@ pub async fn send(pool: &PgPool, neon: &PretendNeon, request: Request<Body>) -> 
         TRUSTED_WEBSITE.to_string(),
         neon.url.clone(),
         None,
+        Clock::Real,
     );
     app.oneshot(request).await.unwrap()
 }

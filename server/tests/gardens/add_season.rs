@@ -10,7 +10,7 @@ use axum::{
 use serde::{Deserialize, de::DeserializeOwned};
 use sqlx::PgPool;
 
-use crate::browser::{break_table, send, sign_in, sign_out};
+use crate::browser::{break_table, send_on, sign_in, sign_out};
 
 const SUMMER: Dates<'static> = Dates::new("05-15", "10-01");
 const WINTER: Dates<'static> = Dates::new("10-01", "04-05");
@@ -267,19 +267,6 @@ async fn season_must_fit_growing_season(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn today_must_be_a_real_date(pool: PgPool) {
-    let fern = sign_in(&pool, "fern").await;
-    let garden = create_garden(&pool, &fern, SUMMER, JULY_2027).await;
-
-    let loading = get_seasons(&pool, &fern, garden, "2027-02-29").await;
-    assert_refused(loading, StatusCode::BAD_REQUEST, "today-not-allowed").await;
-
-    let adding = add_season(&pool, &fern, garden, SUMMER_2028, "2027-02-29").await;
-    assert_refused(adding, StatusCode::BAD_REQUEST, "today-not-allowed").await;
-    assert_eq!(count_seasons(&pool).await, 1);
-}
-
-#[sqlx::test]
 async fn failure_is_reported(pool: PgPool) {
     let fern = sign_in(&pool, "fern").await;
     let garden = create_garden(&pool, &fern, SUMMER, JULY_2027).await;
@@ -312,12 +299,11 @@ async fn create_garden(pool: &PgPool, cookie: &str, growing_season: Dates<'_>, t
     let garden = format!(
         r#"{{
             "name": "Backyard",
-            "growingSeason": {{ "start": "{start}", "end": "{end}" }},
-            "today": "{today}"
+            "growingSeason": {{ "start": "{start}", "end": "{end}" }}
         }}"#
     );
 
-    let response = post(pool, cookie, "/api/gardens", garden).await;
+    let response = post(today, pool, cookie, "/api/gardens", garden).await;
     assert_eq!(response.status(), StatusCode::OK, "the garden was not made");
     read::<SavedGarden>(response).await.id
 }
@@ -330,9 +316,10 @@ async fn add_season(
     today: &str,
 ) -> Response {
     let Dates { start, end } = season;
-    let body = format!(r#"{{ "start": "{start}", "end": "{end}", "today": "{today}" }}"#);
+    let body = format!(r#"{{ "start": "{start}", "end": "{end}" }}"#);
 
     post(
+        today,
         pool,
         cookie,
         &format!("/api/gardens/{garden}/seasons"),
@@ -341,7 +328,7 @@ async fn add_season(
     .await
 }
 
-async fn post(pool: &PgPool, cookie: &str, path: &str, body: String) -> Response {
+async fn post(today: &str, pool: &PgPool, cookie: &str, path: &str, body: String) -> Response {
     let request = Request::post(path)
         .header("Sec-Fetch-Site", "same-origin")
         .header(COOKIE, cookie)
@@ -349,16 +336,16 @@ async fn post(pool: &PgPool, cookie: &str, path: &str, body: String) -> Response
         .body(Body::from(body))
         .unwrap();
 
-    send(pool, request).await
+    send_on(today, pool, request).await
 }
 
 async fn get_seasons(pool: &PgPool, cookie: &str, garden: i64, today: &str) -> Response {
-    let request = Request::get(format!("/api/gardens/{garden}/seasons?today={today}"))
+    let request = Request::get(format!("/api/gardens/{garden}/seasons"))
         .header(COOKIE, cookie)
         .body(Body::empty())
         .unwrap();
 
-    send(pool, request).await
+    send_on(today, pool, request).await
 }
 
 async fn seasons(pool: &PgPool, cookie: &str, garden: i64, today: &str) -> Seasons {

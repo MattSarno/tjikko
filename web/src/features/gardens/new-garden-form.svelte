@@ -25,7 +25,6 @@
     "start-not-allowed": "Pick a different day for your season to start.",
     "end-not-allowed": "Pick a different day for your season to end.",
     "dates-are-the-same": "Your season can't start and end on the same day.",
-    "today-not-allowed": "Your device's date looks wrong. Fix it and try again.",
   };
 
   let { oncreated, onsignedout, oncancel }: Props = $props();
@@ -42,7 +41,7 @@
     if (start === null || end === null) return;
 
     progress = { status: "saving" };
-    const result = await createGarden({ name, growingSeason: { start, end } }, new Date());
+    const result = await createGarden({ name, growingSeason: { start, end } });
 
     if (!("garden" in result)) {
       progress = result;

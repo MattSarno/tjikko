@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-const NOON = new Date("2026-12-27T12:00:00Z");
 const NEW_GARDEN = { name: "Backyard", growingSeason: { start: "05-15", end: "10-01" } };
 const GARDEN = { ...NEW_GARDEN, seasons: [{ start: "2027-05-15", end: "2027-10-01" }] };
 const ACCOUNT_GARDEN = { id: 1, ...GARDEN };
@@ -11,14 +10,13 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
 });
 
 test("garden is still there after a reload", async () => {
   serverAnswers(Response.json(GARDEN));
 
   const { createGarden } = await openPage();
-  expect(await createGarden(NEW_GARDEN, NOON)).toEqual({ status: "created", garden: GARDEN });
+  expect(await createGarden(NEW_GARDEN)).toEqual({ status: "created", garden: GARDEN });
 
   const { savedGarden } = await openPage();
   expect(savedGarden()).toEqual({ status: "found", garden: GARDEN });
@@ -32,7 +30,7 @@ test("app opens on the saved garden, or offers to create one", async () => {
   expect(firstVisit).toContain("Create a garden");
 
   const { createGarden } = await openPage();
-  await createGarden(NEW_GARDEN, NOON);
+  await createGarden(NEW_GARDEN);
 
   const nextVisit = await openApp();
   expect(nextVisit).toContain("Backyard");
@@ -43,7 +41,7 @@ test("new garden is sent to the server", async () => {
   const server = serverAnswers(Response.json(GARDEN));
 
   const { createGarden } = await openPage();
-  await createGarden(NEW_GARDEN, NOON);
+  await createGarden(NEW_GARDEN);
 
   const [address, request] = server.mock.calls[0];
   expect(address).toBe("/api/gardens");
@@ -55,7 +53,7 @@ test("refused garden says what is wrong", async () => {
   serverAnswers(Response.json({ problem: "name-too-long" }, { status: 400 }));
 
   const { createGarden } = await openPage();
-  const result = await createGarden(NEW_GARDEN, NOON);
+  const result = await createGarden(NEW_GARDEN);
 
   expect(result).toEqual({ status: "refused", problem: "name-too-long" });
 });
@@ -65,7 +63,7 @@ test("gardener is told when their account has no room for another garden", async
 
   const { createGarden, savedGarden } = await openPage();
 
-  expect(await createGarden(NEW_GARDEN, NOON)).toEqual({ status: "account-full" });
+  expect(await createGarden(NEW_GARDEN)).toEqual({ status: "account-full" });
   expect(savedGarden()).toEqual({ status: "none" });
 });
 
@@ -80,23 +78,23 @@ test("garden is only saved once the server accepts it", async () => {
   for (const [status, response] of Object.entries(failures)) {
     serverAnswers(response);
 
-    expect(await createGarden(NEW_GARDEN, NOON)).toMatchObject({ status });
+    expect(await createGarden(NEW_GARDEN)).toMatchObject({ status });
     expect(savedGarden(), status).toEqual({ status: "none" });
   }
 
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
 
-  expect(await createGarden(NEW_GARDEN, NOON)).toMatchObject({ status: "unavailable" });
+  expect(await createGarden(NEW_GARDEN)).toMatchObject({ status: "unavailable" });
   expect(savedGarden(), "offline").toEqual({ status: "none" });
 });
 
 test("saved garden is never replaced by a new one", async () => {
   const { createGarden, savedGarden } = await openPage();
   serverAnswers(Response.json(GARDEN));
-  await createGarden(NEW_GARDEN, NOON);
+  await createGarden(NEW_GARDEN);
 
   serverAnswers(Response.json({ ...GARDEN, name: "Patio" }));
-  const result = await createGarden({ ...NEW_GARDEN, name: "Patio" }, NOON);
+  const result = await createGarden({ ...NEW_GARDEN, name: "Patio" });
 
   expect(savedGarden()).toEqual({ status: "found", garden: GARDEN });
   expect(result).toEqual({ status: "already-saved", garden: GARDEN });
@@ -106,7 +104,7 @@ test("garden saved to an account leaves no copy in the browser", async () => {
   serverAnswers(Response.json(ACCOUNT_GARDEN));
 
   const { createGarden, savedGarden } = await openPage();
-  const result = await createGarden(NEW_GARDEN, NOON);
+  const result = await createGarden(NEW_GARDEN);
 
   expect(result).toEqual({ status: "created", garden: ACCOUNT_GARDEN });
   expect(savedGarden()).toEqual({ status: "none" });
@@ -117,14 +115,14 @@ test("garden saves to an account whatever the browser holds", async () => {
   const created = { status: "created", garden: ACCOUNT_GARDEN };
 
   serverAnswers(Response.json({ ...GARDEN, name: "Patio" }));
-  await createGarden({ ...NEW_GARDEN, name: "Patio" }, NOON);
+  await createGarden({ ...NEW_GARDEN, name: "Patio" });
 
   serverAnswers(Response.json(ACCOUNT_GARDEN));
-  expect(await createGarden(NEW_GARDEN, NOON)).toEqual(created);
+  expect(await createGarden(NEW_GARDEN)).toEqual(created);
   expect(savedGarden()).toMatchObject({ garden: { name: "Patio" } });
 
   vi.stubGlobal("localStorage", blockedStorage());
-  expect(await createGarden(NEW_GARDEN, NOON)).toEqual(created);
+  expect(await createGarden(NEW_GARDEN)).toEqual(created);
 });
 
 test("gardener is told when their browser cannot save", async () => {
@@ -134,24 +132,7 @@ test("gardener is told when their browser cannot save", async () => {
   const { createGarden, savedGarden } = await openPage();
 
   expect(savedGarden()).toEqual({ status: "none" });
-  expect(await createGarden(NEW_GARDEN, NOON)).toEqual({ status: "not-saved" });
-});
-
-test("today is the date where the gardener is", async () => {
-  const places = [
-    { zone: "America/Denver", now: "2027-03-10T05:00:00Z", today: "2027-03-09" },
-    { zone: "Pacific/Kiritimati", now: "2027-03-09T12:00:00Z", today: "2027-03-10" },
-  ];
-
-  for (const { zone, now, today } of places) {
-    vi.stubEnv("TZ", zone);
-    const server = serverAnswers(Response.json(GARDEN));
-
-    const { createGarden } = await openPage();
-    await createGarden(NEW_GARDEN, new Date(now));
-
-    expect(sentTo(server).today, zone).toBe(today);
-  }
+  expect(await createGarden(NEW_GARDEN)).toEqual({ status: "not-saved" });
 });
 
 async function openPage() {

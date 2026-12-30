@@ -1,13 +1,14 @@
 use axum::{
     Json,
     body::to_bytes,
-    http::{Method, StatusCode},
+    http::{HeaderValue, Method, StatusCode},
     response::{IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
+use server::features::time::Clock;
 use sqlx::PgPool;
 
-use crate::browser::send;
+use crate::browser::{send_at, server_clock};
 
 const LONGEST_NAME: usize = 80;
 const TODAY: &str = "2026-12-27";
@@ -19,7 +20,6 @@ const WINTER: Dates = Dates::new("10-01", "04-15");
 struct NewGarden<'a> {
     name: &'a str,
     growing_season: Dates,
-    today: &'a str,
 }
 
 #[derive(Debug, Deserialize)]
@@ -90,10 +90,24 @@ async fn garden_can_be_created_on_leap_day() {
 }
 
 #[tokio::test]
-async fn today_must_be_a_real_date() {
-    for today in ["", "2027-02-29", "1999-12-31", "9999-01-01"] {
-        let response = create_garden("Backyard", SUMMER, today).await;
-        assert_refused(response, "today-not-allowed").await;
+async fn today_is_where_the_gardener_is() {
+    let summer_2027 = "2027-05-15";
+    let summer_2028 = "2028-05-15";
+    let october_1 = Clock::stopped_at("2027-10-01", 12).unwrap();
+    let october_2 = Clock::stopped_at("2027-10-02", 5).unwrap();
+
+    for (place, minutes_from_utc, clock, expected_start) in [
+        ("Denver", Some("-420"), october_2, summer_2027),
+        ("furthest behind", Some("-720"), october_2, summer_2027),
+        ("too far behind", Some("-721"), october_2, summer_2028),
+        ("Kiritimati", Some("840"), october_1, summer_2028),
+        ("too far ahead", Some("841"), october_1, summer_2027),
+        ("unknown", None, october_2, summer_2028),
+        ("unreadable", Some("someday"), october_2, summer_2028),
+    ] {
+        let response = create_garden_from(minutes_from_utc, clock, "Backyard", SUMMER).await;
+        let garden = created(response).await;
+        assert_eq!(garden.seasons[0].start, expected_start, "for {place}");
     }
 }
 
@@ -166,11 +180,19 @@ async fn request_over_4_kb_is_refused() {
 }
 
 async fn create_garden(name: &str, growing_season: Dates, today: &str) -> Response {
+    create_garden_from(None, server_clock(today), name, growing_season).await
+}
+
+async fn create_garden_from(
+    minutes_from_utc: Option<&'static str>,
+    clock: Clock,
+    name: &str,
+    growing_season: Dates,
+) -> Response {
     let unreachable_database = PgPool::connect_lazy("postgres://localhost:1/unused").unwrap();
     let garden = Json(NewGarden {
         name,
         growing_season,
-        today,
     });
     let (parts, body) = garden.into_response().into_parts();
 
@@ -181,8 +203,12 @@ async fn create_garden(name: &str, growing_season: Dates, today: &str) -> Respon
     request
         .headers_mut()
         .insert("Sec-Fetch-Site", "same-origin".parse().unwrap());
+    if let Some(minutes) = minutes_from_utc {
+        let minutes = HeaderValue::from_static(minutes);
+        request.headers_mut().insert("Minutes-From-UTC", minutes);
+    }
 
-    send(&unreachable_database, request).await
+    send_at(clock, &unreachable_database, request).await
 }
 
 async fn created(response: Response) -> Garden {

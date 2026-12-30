@@ -1,8 +1,8 @@
 use axum::{
     Json,
-    extract::{Path, Query, State},
+    extract::{Path, State},
 };
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sqlx::{PgConnection, PgPool};
 
 use super::{
@@ -11,14 +11,11 @@ use super::{
     load_gardens::load_seasons,
     season_error::SeasonError,
     season_limit::can_add_season,
-    today::check_today,
 };
-use crate::features::{accounts::CurrentUser, time::Date};
-
-#[derive(Deserialize)]
-pub struct SeasonsToGet {
-    today: String,
-}
+use crate::features::{
+    accounts::CurrentUser,
+    time::{Date, Today},
+};
 
 #[derive(Serialize)]
 pub struct GardenSeasons {
@@ -39,10 +36,8 @@ pub async fn get_seasons(
     CurrentUser(user): CurrentUser,
     State(pool): State<PgPool>,
     Path(garden_id): Path<i64>,
-    Query(asked): Query<SeasonsToGet>,
+    Today(today): Today,
 ) -> Result<Json<GardenSeasons>, SeasonError> {
-    let today = check_today(&asked.today)?;
-
     let mut database = pool.acquire().await?;
     let growing_season = load_growing_season(&mut database, user.id, garden_id).await?;
     let seasons = load_seasons(&mut database, garden_id).await?;

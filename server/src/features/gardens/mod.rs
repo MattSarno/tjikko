@@ -13,7 +13,6 @@ mod routes;
 mod save_garden;
 mod season_error;
 mod season_limit;
-mod today;
 
 use add_season::add_season;
 use delete_garden::delete_garden;

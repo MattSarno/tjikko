@@ -14,20 +14,17 @@ use crate::browser::{break_table, send, sign_in, sign_out};
 
 const BACKYARD: &str = r#"{
     "name": "Backyard",
-    "growingSeason": { "start": "10-01", "end": "04-05" },
-    "today": "2026-12-27"
+    "growingSeason": { "start": "10-01", "end": "04-05" }
 }"#;
 
 const PATIO: &str = r#"{
     "name": "Patio",
-    "growingSeason": { "start": "05-15", "end": "10-01" },
-    "today": "2026-12-27"
+    "growingSeason": { "start": "05-15", "end": "10-01" }
 }"#;
 
 const NAMELESS: &str = r#"{
     "name": "",
-    "growingSeason": { "start": "10-01", "end": "04-05" },
-    "today": "2026-12-27"
+    "growingSeason": { "start": "10-01", "end": "04-05" }
 }"#;
 
 const BACKYARD_IN_BROWSER: &str = r#"{

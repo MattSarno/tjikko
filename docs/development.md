@@ -27,7 +27,7 @@ The server listens on port 8080. Set `PORT` to change it, and update the proxy i
 Every feature tests its business rules: the things that would be wrong for the gardener if they broke. These rules are on top of that:
 
 - **Private data:** every endpoint that reads or writes a user's data gets a test that another user cannot reach it.
-- **Dates:** pass "now" and "today" in, never read them from the clock. Test date logic in time zones on both sides of UTC, such as Denver and Kiritimati, because a machine set to UTC hides the bugs.
+- **Dates:** only the server's `time` feature reads the clock. The web app sends its time zone, never its date, and tests set the time themselves. Test date logic in time zones on both sides of UTC, such as Denver and Kiritimati, because a machine set to UTC hides the bugs.
 - **Database:** use a real local one, never a shared or cloud one. `#[sqlx::test]` gives each test its own empty database, using `DATABASE_URL` to reach Postgres.
 - **Test data:** use invented gardens, never real ones.
 

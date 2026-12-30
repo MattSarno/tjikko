@@ -9,6 +9,7 @@ use axum::{
     },
     response::Response,
 };
+use server::features::time::Clock;
 use sqlx::PgPool;
 use tower::ServiceExt;
 
@@ -95,6 +96,7 @@ fn app() -> Router {
         "http://localhost:5173".to_string(),
         "http://localhost:1/unused".to_string(),
         Some(ADDRESS_HEADER.to_string()),
+        Clock::Real,
     )
 }
 

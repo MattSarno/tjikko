@@ -14,7 +14,6 @@ pub enum GardenError {
     StartNotAllowed,
     EndNotAllowed,
     DatesAreTheSame,
-    TodayNotAllowed,
     SeasonNotAllowed,
     AccountFull,
     GardenNotFound,
