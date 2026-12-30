@@ -25,6 +25,28 @@ impl GrowingSeason {
         Ok(Self { start, end })
     }
 
+    pub fn check_season(&self, dates: &Dates) -> Result<Season, GardenError> {
+        let start = Date::parse(&dates.start).ok_or(GardenError::SeasonNotAllowed)?;
+        let end = Date::parse_in_allowed_years(&dates.end).ok_or(GardenError::SeasonNotAllowed)?;
+        let season = Season { start, end };
+
+        (season == self.season_for(end))
+            .then_some(season)
+            .ok_or(GardenError::SeasonNotAllowed)
+    }
+
+    pub fn next_season(&self, saved_seasons: &[Season], today: Date) -> Season {
+        let not_over_yet = self.season_for(today);
+
+        match saved_seasons.last() {
+            Some(latest) if saved_seasons.contains(&not_over_yet) => self.season_for(Date {
+                year: latest.end.year + 1,
+                month_day: self.end,
+            }),
+            _ => not_over_yet,
+        }
+    }
+
     pub fn season_for(&self, today: Date) -> Season {
         let ended_this_year = today.month_day > self.end;
         let end_year = if ended_this_year {

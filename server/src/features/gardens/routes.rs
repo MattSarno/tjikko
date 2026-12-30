@@ -5,7 +5,7 @@ use axum::{
 };
 use sqlx::PgPool;
 
-use super::{delete_garden, get_gardens, save_garden};
+use super::{add_season, delete_garden, get_gardens, get_seasons, save_garden};
 
 const LARGEST_REQUEST: usize = 4 * 1024;
 
@@ -18,4 +18,10 @@ pub fn register_routes(router: Router<PgPool>) -> Router<PgPool> {
                 .layer(DefaultBodyLimit::max(LARGEST_REQUEST)),
         )
         .route("/api/gardens/{id}", delete(delete_garden))
+        .route(
+            "/api/gardens/{id}/seasons",
+            get(get_seasons)
+                .post(add_season)
+                .layer(DefaultBodyLimit::max(LARGEST_REQUEST)),
+        )
 }

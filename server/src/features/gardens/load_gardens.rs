@@ -40,7 +40,7 @@ pub async fn load_gardens(
     Ok(gardens)
 }
 
-async fn load_seasons(
+pub async fn load_seasons(
     database: &mut PgConnection,
     garden_id: i64,
 ) -> Result<Vec<Season>, sqlx::Error> {

@@ -1,0 +1,15 @@
+use super::{calendar::Date, growing_season::Season};
+
+const SEASONS_AHEAD: usize = 1;
+
+pub fn can_add_season(season: &Season, saved_seasons: &[Season], today: Date) -> bool {
+    let has_begun = season.start <= today;
+    let mut seasons_ahead = 0;
+    for saved in saved_seasons {
+        if saved.start > today {
+            seasons_ahead += 1;
+        }
+    }
+
+    has_begun || seasons_ahead < SEASONS_AHEAD
+}

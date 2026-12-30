@@ -1,10 +1,12 @@
 use std::{
     error::Error,
     fmt::{self, Display, Formatter},
+    ops::RangeInclusive,
 };
 
 use serde::{Serialize, Serializer};
 
+const YEARS_ALLOWED: RangeInclusive<u32> = 2000..=9998;
 const LONGEST_MONTHS: [u32; 12] = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const LEAP_DAY: MonthDay = MonthDay { month: 2, day: 29 };
 
@@ -15,6 +17,10 @@ pub struct Date {
 }
 
 impl Date {
+    pub fn parse_in_allowed_years(text: &str) -> Option<Self> {
+        Self::parse(text).filter(|date| YEARS_ALLOWED.contains(&date.year))
+    }
+
     pub fn parse(text: &str) -> Option<Self> {
         let (year, month_day) = text.split_once('-')?;
         let year = parse_digits(year, 4)?;

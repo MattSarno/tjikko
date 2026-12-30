@@ -5,8 +5,8 @@ use axum::{
 use sqlx::{PgConnection, PgPool};
 
 use super::{
-    garden::Garden, garden_error::GardenError, garden_limit::can_add_another_garden,
-    load_gardens::load_gardens,
+    add_season::save_season, garden::Garden, garden_error::GardenError,
+    garden_limit::can_add_another_garden, load_gardens::load_gardens,
 };
 
 pub enum SaveError {
@@ -67,15 +67,7 @@ pub async fn add_to_account(
     .await?;
 
     for season in &garden.seasons {
-        sqlx::query(
-            "INSERT INTO seasons (garden_id, starts_on, ends_on)
-             VALUES ($1, $2::text::date, $3::text::date)",
-        )
-        .bind(garden_id)
-        .bind(season.start.to_string())
-        .bind(season.end.to_string())
-        .execute(&mut *transaction)
-        .await?;
+        save_season(&mut transaction, garden_id, season).await?;
     }
 
     transaction.commit().await?;

@@ -17,12 +17,15 @@ pub enum GardenError {
     TodayNotAllowed,
     SeasonNotAllowed,
     AccountFull,
+    GardenNotFound,
+    TooFarAhead,
 }
 
 impl IntoResponse for GardenError {
     fn into_response(self) -> Response {
         let status = match self {
-            Self::AccountFull => StatusCode::CONFLICT,
+            Self::GardenNotFound => StatusCode::NOT_FOUND,
+            Self::AccountFull | Self::TooFarAhead => StatusCode::CONFLICT,
             _ => StatusCode::BAD_REQUEST,
         };
 
