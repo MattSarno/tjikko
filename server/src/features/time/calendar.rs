@@ -26,11 +26,11 @@ impl Date {
         let year = parse_digits(year, 4)?;
         let month_day = MonthDay::parse(month_day)?;
 
-        if month_day == LEAP_DAY && !is_leap_year(year) {
-            return None;
-        }
+        Self::exists(year, month_day).then_some(Self { year, month_day })
+    }
 
-        Some(Self { year, month_day })
+    fn exists(year: u32, month_day: MonthDay) -> bool {
+        month_day.is_in_longest_year() && (month_day != LEAP_DAY || is_leap_year(year))
     }
 }
 
@@ -70,13 +70,12 @@ impl MonthDay {
         let month = parse_digits(month, 2)?;
         let day = parse_digits(day, 2)?;
 
-        let month_index = month.checked_sub(1)? as usize;
-        let last_day = *LONGEST_MONTHS.get(month_index)?;
-        if day == 0 || day > last_day {
-            return None;
-        }
+        Some(Self { month, day }).filter(Self::is_in_longest_year)
+    }
 
-        Some(Self { month, day })
+    fn is_in_longest_year(&self) -> bool {
+        (1..=12).contains(&self.month)
+            && (1..=LONGEST_MONTHS[self.month as usize - 1]).contains(&self.day)
     }
 }
 
