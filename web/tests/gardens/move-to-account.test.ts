@@ -30,6 +30,13 @@ test("browser's garden moves to the account just as it is", async () => {
   expect(JSON.parse(String(request?.body))).toEqual(GARDEN);
 });
 
+test("nothing is sent when the browser has no garden", async () => {
+  const server = serverAnswers(Response.json(ACCOUNT_GARDEN));
+
+  expect(await moveToAccount()).toEqual({ status: "nothing-to-move" });
+  expect(server).not.toHaveBeenCalled();
+});
+
 test("browser keeps its garden unless the account has it", async () => {
   saveGarden(GARDEN);
   const answers = [
@@ -53,13 +60,6 @@ test("browser keeps its garden unless the account has it", async () => {
 
   expect(await moveToAccount()).toEqual({ status: "unavailable" });
   expect(savedGarden(), "offline").toEqual({ status: "found", garden: GARDEN });
-});
-
-test("nothing is sent when the browser has no garden", async () => {
-  const server = serverAnswers(Response.json(ACCOUNT_GARDEN));
-
-  expect(await moveToAccount()).toEqual({ status: "nothing-to-move" });
-  expect(server).not.toHaveBeenCalled();
 });
 
 function serverAnswers(response: Response) {

@@ -64,6 +64,17 @@ async fn email_gets_ten_codes_a_day(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn respelled_email_shares_its_limit(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+
+    ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
+    let respelled = ask_for_code(&app, "Fern@Example.com", "192.0.2.1").await;
+
+    assert_must_wait(&respelled, MINUTE);
+}
+
+#[sqlx::test]
 async fn sent_code_says_when_to_ask_again(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let app = app(&pool, &neon);
@@ -108,17 +119,6 @@ async fn auth_provider_limit_says_when_to_ask_again(pool: PgPool) {
     let limited = ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
 
     assert_must_wait(&limited, MINUTE);
-}
-
-#[sqlx::test]
-async fn respelled_email_shares_its_limit(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-    let app = app(&pool, &neon);
-
-    ask_for_code(&app, "fern@example.com", "192.0.2.1").await;
-    let respelled = ask_for_code(&app, "Fern@Example.com", "192.0.2.1").await;
-
-    assert_must_wait(&respelled, MINUTE);
 }
 
 #[sqlx::test]
@@ -179,17 +179,6 @@ async fn visitor_cannot_dodge_limit_with_made_up_header(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn unidentified_visitors_share_one_limit(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-    let app = app(&pool, &neon);
-
-    ask_for_ten_people(&app, "not an address").await;
-
-    let other_visitor = ask_for_code(&app, "fern@example.com", "also not an address").await;
-    assert_must_wait(&other_visitor, HOUR);
-}
-
-#[sqlx::test]
 async fn address_header_is_not_trusted_without_setting(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone(), None);
@@ -198,6 +187,17 @@ async fn address_header_is_not_trusted_without_setting(pool: PgPool) {
 
     let made_up_address = ask_for_code(&app, "fern@example.com", "192.0.2.2").await;
     assert_must_wait(&made_up_address, HOUR);
+}
+
+#[sqlx::test]
+async fn unidentified_visitors_share_one_limit(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+
+    ask_for_ten_people(&app, "not an address").await;
+
+    let other_visitor = ask_for_code(&app, "fern@example.com", "also not an address").await;
+    assert_must_wait(&other_visitor, HOUR);
 }
 
 #[sqlx::test]
@@ -300,6 +300,28 @@ async fn refused_request_does_not_wait_for_others(
 }
 
 #[sqlx::test]
+async fn visitor_gets_thirty_tries_an_hour(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let app = app(&pool, &neon);
+
+    for person in 1..=30 {
+        let email = format!("{person}@example.com");
+        let browser = asked_browser(&app, &email, &format!("198.51.100.{person}")).await;
+        let response = try_code(&app, &browser, &email, WRONG_CODE, "192.0.2.1").await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    let browser = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+    let next = try_code(&app, &browser, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    assert_must_wait(&next, HOUR);
+
+    let_time_pass(&pool, HOUR).await;
+    let browser = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
+    let hour_later = try_code(&app, &browser, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
+    assert_eq!(hour_later.status(), StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
 async fn guesses_from_other_browsers_do_not_lock_email_out(pool: PgPool) {
     let neon = PretendNeon::start().await;
     let app = app(&pool, &neon);
@@ -363,28 +385,6 @@ async fn only_latest_browser_to_ask_can_try_code(pool: PgPool) {
 
     let response = try_code(&app, &fern, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
-}
-
-#[sqlx::test]
-async fn visitor_gets_thirty_tries_an_hour(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-    let app = app(&pool, &neon);
-
-    for person in 1..=30 {
-        let email = format!("{person}@example.com");
-        let browser = asked_browser(&app, &email, &format!("198.51.100.{person}")).await;
-        let response = try_code(&app, &browser, &email, WRONG_CODE, "192.0.2.1").await;
-        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
-    }
-
-    let browser = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
-    let next = try_code(&app, &browser, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
-    assert_must_wait(&next, HOUR);
-
-    let_time_pass(&pool, HOUR).await;
-    let browser = asked_browser(&app, "fern@example.com", "192.0.2.1").await;
-    let hour_later = try_code(&app, &browser, "fern@example.com", RIGHT_CODE, "192.0.2.1").await;
-    assert_eq!(hour_later.status(), StatusCode::NO_CONTENT);
 }
 
 fn app(pool: &PgPool, neon: &PretendNeon) -> Router {

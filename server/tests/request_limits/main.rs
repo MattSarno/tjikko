@@ -49,6 +49,15 @@ async fn limit_covers_every_endpoint() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn health_check_is_never_limited() {
+    let app = app();
+    use_up_limit(&app, FERN).await;
+
+    let health = get(&app, "/health", FERN).await;
+    assert_eq!(health.status(), StatusCode::OK);
+}
+
+#[tokio::test(start_paused = true)]
 async fn each_visitor_has_their_own_limit() {
     let app = app();
     use_up_limit(&app, FERN).await;
@@ -76,15 +85,6 @@ async fn unidentified_visitors_share_one_limit() {
 
     let also_unidentified = get(&app, "/api/version", "also not an address").await;
     assert_must_wait(&also_unidentified, "60");
-}
-
-#[tokio::test(start_paused = true)]
-async fn health_check_is_never_limited() {
-    let app = app();
-    use_up_limit(&app, FERN).await;
-
-    let health = get(&app, "/health", FERN).await;
-    assert_eq!(health.status(), StatusCode::OK);
 }
 
 fn app() -> Router {

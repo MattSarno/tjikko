@@ -89,11 +89,18 @@ async fn garden_can_be_created_on_leap_day() {
 }
 
 #[tokio::test]
-async fn today_must_be_a_real_date() {
-    for today in ["", "2027-02-29", "1999-12-31", "9999-01-01"] {
-        let response = create_garden("Backyard", SUMMER, today).await;
-        assert_refused(response, "today-not-allowed").await;
+async fn garden_name_can_use_special_characters() {
+    for name in ["Mom's \"Garden\"", "Jardín", "🍅 <Patio> & Porch"] {
+        let garden = created(create_garden(name, SUMMER, TODAY).await).await;
+        assert_eq!(garden.name, name);
     }
+}
+
+#[tokio::test]
+async fn garden_name_is_trimmed() {
+    let garden = created(create_garden("  Mom's Garden  ", SUMMER, TODAY).await).await;
+
+    assert_eq!(garden.name, "Mom's Garden");
 }
 
 #[tokio::test]
@@ -113,21 +120,6 @@ async fn garden_name_has_limit() {
     let too_long = "é".repeat(LONGEST_NAME + 1);
     let response = create_garden(&too_long, SUMMER, TODAY).await;
     assert_refused(response, "name-too-long").await;
-}
-
-#[tokio::test]
-async fn garden_name_can_use_special_characters() {
-    for name in ["Mom's \"Garden\"", "Jardín", "🍅 <Patio> & Porch"] {
-        let garden = created(create_garden(name, SUMMER, TODAY).await).await;
-        assert_eq!(garden.name, name);
-    }
-}
-
-#[tokio::test]
-async fn garden_name_is_trimmed() {
-    let garden = created(create_garden("  Mom's Garden  ", SUMMER, TODAY).await).await;
-
-    assert_eq!(garden.name, "Mom's Garden");
 }
 
 #[tokio::test]
@@ -154,6 +146,14 @@ async fn growing_season_cannot_start_and_end_on_same_day() {
     let response = create_garden("Backyard", Dates::new("05-15", "05-15"), TODAY).await;
 
     assert_refused(response, "dates-are-the-same").await;
+}
+
+#[tokio::test]
+async fn today_must_be_a_real_date() {
+    for today in ["", "2027-02-29", "1999-12-31", "9999-01-01"] {
+        let response = create_garden("Backyard", SUMMER, today).await;
+        assert_refused(response, "today-not-allowed").await;
+    }
 }
 
 #[tokio::test]

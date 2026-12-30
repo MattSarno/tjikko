@@ -46,6 +46,81 @@ test("leftover browser copy goes with the account's garden", async () => {
   expect(savedGarden()).toEqual({ status: "none" });
 });
 
+test("never signed-in gardener can delete without the server", async () => {
+  saveGarden(BACKYARD);
+  const server = serverAnswers(500);
+
+  expect(await deleteGarden(BACKYARD, "Backyard", NEVER_SIGNED_IN)).toEqual({ status: "deleted" });
+  expect(savedGarden()).toEqual({ status: "none" });
+  expect(server).not.toHaveBeenCalled();
+});
+
+test("browser garden can be deleted after sign-in ends", async () => {
+  saveGarden(BACKYARD);
+  serverAnswers(401);
+
+  expect(await deleteGarden(BACKYARD, "Backyard", SIGNED_IN)).toEqual({ status: "deleted" });
+  expect(savedGarden()).toEqual({ status: "none" });
+});
+
+test("browser garden that is also in the account is deleted from both", async () => {
+  saveGarden(BACKYARD);
+  const server = accountHolds([ACCOUNT_BACKYARD]);
+
+  expect(await deleteGarden(BACKYARD, "Backyard", SIGNED_IN)).toEqual({ status: "deleted" });
+  expect(server).toHaveBeenCalledWith("/api/gardens/7", { method: "DELETE" });
+  expect(savedGarden()).toEqual({ status: "none" });
+});
+
+test("deleting a browser garden leaves the account's other garden alone", async () => {
+  saveGarden(BACKYARD);
+  const server = accountHolds([{ id: 8, ...LAST_YEARS_BACKYARD }]);
+
+  expect(await deleteGarden(BACKYARD, "Backyard", SIGNED_IN)).toEqual({ status: "deleted" });
+  expect(server).not.toHaveBeenCalledWith(expect.anything(), { method: "DELETE" });
+  expect(savedGarden()).toEqual({ status: "none" });
+});
+
+test("typed name matches when it looks the same", async () => {
+  for (const [name, typed] of [
+    ["Front Porch 🍅", "  front PORCH 🍅 "],
+    ["Front  Porch", "Front Porch"],
+    ["Mom’s “Garden”", `Mom's "Garden"`],
+    ["Jard\u00edn", "Jardi\u0301n"],
+  ]) {
+    const garden = { ...BACKYARD, name };
+    saveGarden(garden);
+
+    const deleted = await deleteGarden(garden, typed, NEVER_SIGNED_IN);
+    expect(deleted, name).toEqual({ status: "deleted" });
+  }
+});
+
+test("nothing is deleted when the typed name is wrong", async () => {
+  const porch = { ...BACKYARD, name: "Front Porch 🍅" };
+  saveGarden(porch);
+  const server = serverAnswers(204);
+
+  for (const typed of ["", " ", "Front", "Front Porch", "FrontPorch 🍅", "Back Porch 🍅"]) {
+    for (const garden of [porch, { id: 7, ...porch }]) {
+      expect(await deleteGarden(garden, typed, SIGNED_IN), typed).toEqual({ status: "wrong-name" });
+    }
+  }
+
+  expect(server).not.toHaveBeenCalled();
+  expect(savedGarden()).toEqual({ status: "found", garden: porch });
+});
+
+test("old tab cannot delete a newer browser garden", async () => {
+  for (const newer of [PATIO, BACKYARD]) {
+    saveGarden(newer);
+
+    const deleted = await deleteGarden(LAST_YEARS_BACKYARD, "Backyard", NEVER_SIGNED_IN);
+    expect(deleted).toEqual({ status: "deleted" });
+    expect(savedGarden()).toEqual({ status: "found", garden: newer });
+  }
+});
+
 test("nothing is deleted unless the server deletes it", async () => {
   saveGarden(BACKYARD);
 
@@ -68,87 +143,12 @@ test("nothing is deleted unless the server deletes it", async () => {
   expect(savedGarden(), "offline").toEqual({ status: "found", garden: BACKYARD });
 });
 
-test("never signed-in gardener can delete without the server", async () => {
-  saveGarden(BACKYARD);
-  const server = serverAnswers(500);
-
-  expect(await deleteGarden(BACKYARD, "Backyard", NEVER_SIGNED_IN)).toEqual({ status: "deleted" });
-  expect(savedGarden()).toEqual({ status: "none" });
-  expect(server).not.toHaveBeenCalled();
-});
-
-test("old tab cannot delete a newer browser garden", async () => {
-  for (const newer of [PATIO, BACKYARD]) {
-    saveGarden(newer);
-
-    const deleted = await deleteGarden(LAST_YEARS_BACKYARD, "Backyard", NEVER_SIGNED_IN);
-    expect(deleted).toEqual({ status: "deleted" });
-    expect(savedGarden()).toEqual({ status: "found", garden: newer });
-  }
-});
-
-test("nothing is deleted when the typed name is wrong", async () => {
-  const porch = { ...BACKYARD, name: "Front Porch 🍅" };
-  saveGarden(porch);
-  const server = serverAnswers(204);
-
-  for (const typed of ["", " ", "Front", "Front Porch", "FrontPorch 🍅", "Back Porch 🍅"]) {
-    for (const garden of [porch, { id: 7, ...porch }]) {
-      expect(await deleteGarden(garden, typed, SIGNED_IN), typed).toEqual({ status: "wrong-name" });
-    }
-  }
-
-  expect(server).not.toHaveBeenCalled();
-  expect(savedGarden()).toEqual({ status: "found", garden: porch });
-});
-
-test("typed name matches when it looks the same", async () => {
-  for (const [name, typed] of [
-    ["Front Porch 🍅", "  front PORCH 🍅 "],
-    ["Front  Porch", "Front Porch"],
-    ["Mom’s “Garden”", `Mom's "Garden"`],
-    ["Jard\u00edn", "Jardi\u0301n"],
-  ]) {
-    const garden = { ...BACKYARD, name };
-    saveGarden(garden);
-
-    const deleted = await deleteGarden(garden, typed, NEVER_SIGNED_IN);
-    expect(deleted, name).toEqual({ status: "deleted" });
-  }
-});
-
-test("browser garden that is also in the account is deleted from both", async () => {
-  saveGarden(BACKYARD);
-  const server = accountHolds([ACCOUNT_BACKYARD]);
-
-  expect(await deleteGarden(BACKYARD, "Backyard", SIGNED_IN)).toEqual({ status: "deleted" });
-  expect(server).toHaveBeenCalledWith("/api/gardens/7", { method: "DELETE" });
-  expect(savedGarden()).toEqual({ status: "none" });
-});
-
-test("deleting a browser garden leaves the account's other garden alone", async () => {
-  saveGarden(BACKYARD);
-  const server = accountHolds([{ id: 8, ...LAST_YEARS_BACKYARD }]);
-
-  expect(await deleteGarden(BACKYARD, "Backyard", SIGNED_IN)).toEqual({ status: "deleted" });
-  expect(server).not.toHaveBeenCalledWith(expect.anything(), { method: "DELETE" });
-  expect(savedGarden()).toEqual({ status: "none" });
-});
-
 test("browser garden stays when the account can't be checked", async () => {
   saveGarden(BACKYARD);
   serverAnswers(500);
 
   expect(await deleteGarden(BACKYARD, "Backyard", SIGNED_IN)).toEqual({ status: "unavailable" });
   expect(savedGarden()).toEqual({ status: "found", garden: BACKYARD });
-});
-
-test("browser garden can be deleted after sign-in ends", async () => {
-  saveGarden(BACKYARD);
-  serverAnswers(401);
-
-  expect(await deleteGarden(BACKYARD, "Backyard", SIGNED_IN)).toEqual({ status: "deleted" });
-  expect(savedGarden()).toEqual({ status: "none" });
 });
 
 function serverAnswers(status: number) {

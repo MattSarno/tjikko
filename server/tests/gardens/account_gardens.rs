@@ -83,96 +83,6 @@ async fn garden_is_saved_to_account(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn garden_shows_on_every_device(pool: PgPool) {
-    let laptop = sign_in(&pool, "fern").await;
-    let phone = sign_in(&pool, "fern").await;
-
-    let created = created(create_garden(&pool, &laptop, BACKYARD).await).await;
-
-    assert_eq!(gardens(&pool, &phone).await, [created]);
-}
-
-#[sqlx::test]
-async fn garden_is_private(pool: PgPool) {
-    let fern = sign_in(&pool, "fern").await;
-    let basil = sign_in(&pool, "basil").await;
-
-    let patio = created(create_garden(&pool, &basil, PATIO).await).await;
-    let backyard = created(create_garden(&pool, &fern, BACKYARD).await).await;
-
-    assert_eq!(gardens(&pool, &basil).await, [patio]);
-    assert_eq!(gardens(&pool, &fern).await, [backyard]);
-}
-
-#[sqlx::test]
-async fn signed_out_gardener_cannot_see_gardens(pool: PgPool) {
-    let fern = sign_in(&pool, "fern").await;
-    create_garden(&pool, &fern, BACKYARD).await;
-    sign_out(&pool, &fern).await;
-
-    let response = get_gardens(&pool, &fern).await;
-
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
-}
-
-#[sqlx::test]
-async fn garden_is_not_saved_after_sign_in_ends(pool: PgPool) {
-    let ended = sign_in(&pool, "fern").await;
-    sign_out(&pool, &ended).await;
-
-    let garden = created(create_garden(&pool, &ended, BACKYARD).await).await;
-    assert_eq!(garden.id, None);
-
-    let fern = sign_in(&pool, "fern").await;
-    assert_eq!(gardens(&pool, &fern).await, []);
-}
-
-#[sqlx::test]
-async fn refused_garden_is_not_saved(pool: PgPool) {
-    let fern = sign_in(&pool, "fern").await;
-
-    let response = create_garden(&pool, &fern, NAMELESS).await;
-
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    assert_eq!(gardens(&pool, &fern).await, []);
-}
-
-#[sqlx::test]
-async fn failed_sign_in_check_is_reported(pool: PgPool) {
-    let fern = sign_in(&pool, "fern").await;
-    pool.close().await;
-
-    let response = create_garden(&pool, &fern, BACKYARD).await;
-
-    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-}
-
-#[sqlx::test]
-async fn garden_is_never_saved_without_its_season(pool: PgPool) {
-    let fern = sign_in(&pool, "fern").await;
-    break_table(&pool, "seasons").await;
-
-    let response = create_garden(&pool, &fern, BACKYARD).await;
-    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-
-    let saved: i64 = sqlx::query_scalar("SELECT count(*) FROM gardens")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(saved, 0);
-}
-
-#[sqlx::test]
-async fn failed_load_is_reported(pool: PgPool) {
-    let fern = sign_in(&pool, "fern").await;
-    break_table(&pool, "gardens").await;
-
-    let response = get_gardens(&pool, &fern).await;
-
-    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-}
-
-#[sqlx::test]
 async fn browser_garden_is_saved_to_account(pool: PgPool) {
     let fern = sign_in(&pool, "fern").await;
 
@@ -187,18 +97,13 @@ async fn browser_garden_is_saved_to_account(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn trying_again_never_saves_a_second_copy(pool: PgPool) {
-    let fern = sign_in(&pool, "fern").await;
-    let first = created(save_browser_garden(&pool, &fern, PATIO_IN_BROWSER).await).await;
-    let again = created(save_browser_garden(&pool, &fern, PATIO_IN_BROWSER).await).await;
-    assert_eq!(again, first);
-    assert_eq!(gardens(&pool, &fern).await, [first]);
+async fn garden_shows_on_every_device(pool: PgPool) {
+    let laptop = sign_in(&pool, "fern").await;
+    let phone = sign_in(&pool, "fern").await;
 
-    let basil = sign_in(&pool, "basil").await;
-    let first = created(create_garden(&pool, &basil, PATIO).await).await;
-    let again = created(create_garden(&pool, &basil, PATIO).await).await;
-    assert_eq!(again, first);
-    assert_eq!(gardens(&pool, &basil).await, [first]);
+    let created = created(create_garden(&pool, &laptop, BACKYARD).await).await;
+
+    assert_eq!(gardens(&pool, &phone).await, [created]);
 }
 
 #[sqlx::test]
@@ -237,6 +142,21 @@ async fn saving_two_gardens_at_once_keeps_one(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn trying_again_never_saves_a_second_copy(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let first = created(save_browser_garden(&pool, &fern, PATIO_IN_BROWSER).await).await;
+    let again = created(save_browser_garden(&pool, &fern, PATIO_IN_BROWSER).await).await;
+    assert_eq!(again, first);
+    assert_eq!(gardens(&pool, &fern).await, [first]);
+
+    let basil = sign_in(&pool, "basil").await;
+    let first = created(create_garden(&pool, &basil, PATIO).await).await;
+    let again = created(create_garden(&pool, &basil, PATIO).await).await;
+    assert_eq!(again, first);
+    assert_eq!(gardens(&pool, &basil).await, [first]);
+}
+
+#[sqlx::test]
 async fn two_tabs_can_save_same_garden_at_once(pool: PgPool) {
     for gardener in ["fern", "basil", "sage", "clover", "ivy"] {
         let cookie = sign_in(&pool, gardener).await;
@@ -253,15 +173,15 @@ async fn two_tabs_can_save_same_garden_at_once(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn signed_out_browser_garden_stays_in_browser(pool: PgPool) {
-    let ended = sign_in(&pool, "fern").await;
-    sign_out(&pool, &ended).await;
-
-    let garden = created(save_browser_garden(&pool, &ended, BACKYARD_IN_BROWSER).await).await;
-    assert_eq!(garden.id, None);
-
+async fn garden_is_private(pool: PgPool) {
     let fern = sign_in(&pool, "fern").await;
-    assert_eq!(gardens(&pool, &fern).await, []);
+    let basil = sign_in(&pool, "basil").await;
+
+    let patio = created(create_garden(&pool, &basil, PATIO).await).await;
+    let backyard = created(create_garden(&pool, &fern, BACKYARD).await).await;
+
+    assert_eq!(gardens(&pool, &basil).await, [patio]);
+    assert_eq!(gardens(&pool, &fern).await, [backyard]);
 }
 
 #[sqlx::test]
@@ -277,6 +197,61 @@ async fn browser_garden_cannot_claim_someone_elses(pool: PgPool) {
     assert_ne!(ferns.id, Some(stolen_id));
     assert_eq!(gardens(&pool, &fern).await, [ferns]);
     assert_eq!(gardens(&pool, &basil).await, [basils]);
+}
+
+#[sqlx::test]
+async fn signed_out_gardener_cannot_see_gardens(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    create_garden(&pool, &fern, BACKYARD).await;
+    sign_out(&pool, &fern).await;
+
+    let response = get_gardens(&pool, &fern).await;
+
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[sqlx::test]
+async fn garden_is_not_saved_after_sign_in_ends(pool: PgPool) {
+    let ended = sign_in(&pool, "fern").await;
+    sign_out(&pool, &ended).await;
+
+    let garden = created(create_garden(&pool, &ended, BACKYARD).await).await;
+    assert_eq!(garden.id, None);
+
+    let fern = sign_in(&pool, "fern").await;
+    assert_eq!(gardens(&pool, &fern).await, []);
+}
+
+#[sqlx::test]
+async fn signed_out_browser_garden_stays_in_browser(pool: PgPool) {
+    let ended = sign_in(&pool, "fern").await;
+    sign_out(&pool, &ended).await;
+
+    let garden = created(save_browser_garden(&pool, &ended, BACKYARD_IN_BROWSER).await).await;
+    assert_eq!(garden.id, None);
+
+    let fern = sign_in(&pool, "fern").await;
+    assert_eq!(gardens(&pool, &fern).await, []);
+}
+
+#[sqlx::test]
+async fn refused_garden_is_not_saved(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+
+    let response = create_garden(&pool, &fern, NAMELESS).await;
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(gardens(&pool, &fern).await, []);
+}
+
+#[sqlx::test]
+async fn refused_browser_garden_is_not_saved(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+
+    let response = save_browser_garden(&pool, &fern, NAMELESS_IN_BROWSER).await;
+
+    assert_refused(response, StatusCode::BAD_REQUEST, "name-missing").await;
+    assert_eq!(gardens(&pool, &fern).await, []);
 }
 
 #[sqlx::test]
@@ -301,13 +276,38 @@ async fn browser_garden_season_must_fit_growing_season(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn refused_browser_garden_is_not_saved(pool: PgPool) {
+async fn garden_is_never_saved_without_its_season(pool: PgPool) {
     let fern = sign_in(&pool, "fern").await;
+    break_table(&pool, "seasons").await;
 
-    let response = save_browser_garden(&pool, &fern, NAMELESS_IN_BROWSER).await;
+    let response = create_garden(&pool, &fern, BACKYARD).await;
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
 
-    assert_refused(response, StatusCode::BAD_REQUEST, "name-missing").await;
-    assert_eq!(gardens(&pool, &fern).await, []);
+    let saved: i64 = sqlx::query_scalar("SELECT count(*) FROM gardens")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(saved, 0);
+}
+
+#[sqlx::test]
+async fn failed_sign_in_check_is_reported(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    pool.close().await;
+
+    let response = create_garden(&pool, &fern, BACKYARD).await;
+
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+}
+
+#[sqlx::test]
+async fn failed_load_is_reported(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    break_table(&pool, "gardens").await;
+
+    let response = get_gardens(&pool, &fern).await;
+
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }
 
 #[sqlx::test]
@@ -327,6 +327,17 @@ async fn deleted_garden_is_erased(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn deleting_twice_is_fine(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let backyard = created(create_garden(&pool, &fern, BACKYARD).await).await;
+
+    delete_garden(&pool, &fern, &backyard).await;
+    let response = delete_garden(&pool, &fern, &backyard).await;
+
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
 async fn late_delete_keeps_new_garden(pool: PgPool) {
     let fern = sign_in(&pool, "fern").await;
     let backyard = created(create_garden(&pool, &fern, BACKYARD).await).await;
@@ -338,17 +349,6 @@ async fn late_delete_keeps_new_garden(pool: PgPool) {
 
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     assert_eq!(gardens(&pool, &fern).await, [patio]);
-}
-
-#[sqlx::test]
-async fn deleting_twice_is_fine(pool: PgPool) {
-    let fern = sign_in(&pool, "fern").await;
-    let backyard = created(create_garden(&pool, &fern, BACKYARD).await).await;
-
-    delete_garden(&pool, &fern, &backyard).await;
-    let response = delete_garden(&pool, &fern, &backyard).await;
-
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
 }
 
 #[sqlx::test]
