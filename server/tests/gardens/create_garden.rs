@@ -6,7 +6,8 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
-use tower::ServiceExt;
+
+use crate::browser::send;
 
 const LONGEST_NAME: usize = 80;
 const TODAY: &str = "2026-12-27";
@@ -166,13 +167,6 @@ async fn request_over_4_kb_is_refused() {
 
 async fn create_garden(name: &str, growing_season: Dates, today: &str) -> Response {
     let unreachable_database = PgPool::connect_lazy("postgres://localhost:1/unused").unwrap();
-    let app = server::app(
-        unreachable_database,
-        "http://localhost:5173".to_string(),
-        "http://localhost:1/unused".to_string(),
-        None,
-    );
-
     let garden = Json(NewGarden {
         name,
         growing_season,
@@ -188,7 +182,7 @@ async fn create_garden(name: &str, growing_season: Dates, today: &str) -> Respon
         .headers_mut()
         .insert("Sec-Fetch-Site", "same-origin".parse().unwrap());
 
-    app.oneshot(request).await.unwrap()
+    send(&unreachable_database, request).await
 }
 
 async fn created(response: Response) -> Garden {
