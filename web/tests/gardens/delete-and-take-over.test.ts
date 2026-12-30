@@ -62,6 +62,17 @@ test("nothing takes over when no garden is waiting", async () => {
   expect(result).toEqual({ status: "deleted", takenOverBy: null });
 });
 
+test("never signed-in gardener's garden is not sent to the server", async () => {
+  saveGarden(PATIO);
+  const requests = serverAnswers({ POST: Response.json(PATIO) });
+
+  const result = await deleteAndTakeOver(BACKYARD, "Backyard", NEVER_SIGNED_IN);
+
+  expect(result).toEqual({ status: "deleted", takenOverBy: null });
+  expect(requests).toEqual([]);
+  expect(savedGarden()).toEqual({ status: "found", garden: PATIO });
+});
+
 test("nothing takes over unless the garden was deleted", async () => {
   saveGarden(PATIO);
   const requests = serverAnswers({
@@ -91,17 +102,6 @@ test("garden still counts as deleted when the waiting one can't be saved", async
     expect(result).toEqual({ status: "deleted", takenOverBy: null });
     expect(savedGarden()).toEqual({ status: "found", garden: PATIO });
   }
-});
-
-test("never signed-in gardener's garden is not sent to the server", async () => {
-  saveGarden(PATIO);
-  const requests = serverAnswers({ POST: Response.json(PATIO) });
-
-  const result = await deleteAndTakeOver(BACKYARD, "Backyard", NEVER_SIGNED_IN);
-
-  expect(result).toEqual({ status: "deleted", takenOverBy: null });
-  expect(requests).toEqual([]);
-  expect(savedGarden()).toEqual({ status: "found", garden: PATIO });
 });
 
 function serverAnswers(answers: Record<string, Response>): string[] {

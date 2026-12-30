@@ -42,6 +42,13 @@ test("signing in and out is remembered right away", async () => {
   expect(mayBeSignedIn()).toBe(false);
 });
 
+test("browser never keeps who is signed in", async () => {
+  await visit(new Response("fern@example.com"));
+
+  expect(mayBeSignedIn()).toBe(true);
+  expect(JSON.stringify([...items])).not.toContain("fern");
+});
+
 test("blocked storage does not hide who is signed in", async () => {
   const refuse = () => {
     throw new DOMException("Storage is blocked", "SecurityError");
@@ -51,13 +58,6 @@ test("blocked storage does not hide who is signed in", async () => {
 
   expect(await getSession()).toEqual({ status: "signed-in", email: "fern@example.com" });
   expect(mayBeSignedIn()).toBe(false);
-});
-
-test("browser never keeps who is signed in", async () => {
-  await visit(new Response("fern@example.com"));
-
-  expect(mayBeSignedIn()).toBe(true);
-  expect(JSON.stringify([...items])).not.toContain("fern");
 });
 
 async function visit(answer: Response) {

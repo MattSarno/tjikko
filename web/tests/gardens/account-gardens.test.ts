@@ -54,6 +54,23 @@ test("failed load never looks like an empty account", async () => {
   expect(await accountGardens()).toEqual({ status: "loaded", gardens: [] });
 });
 
+test("account's garden always shows", () => {
+  const account = { status: "loaded" as const, gardens: [BACKYARD] };
+  const shown = { status: "found", garden: BACKYARD };
+
+  for (const mayBeSignedIn of [true, false]) {
+    expect(gardenToShow(account, NOT_IN_BROWSER, { mayBeSignedIn })).toEqual(shown);
+    expect(gardenToShow(account, PATIO_IN_BROWSER, { mayBeSignedIn })).toEqual(shown);
+  }
+});
+
+test("browser's garden shows unless the account has one", () => {
+  for (const account of [LOADING, UNAVAILABLE, SIGNED_OUT, EMPTY_ACCOUNT]) {
+    const shown = gardenToShow(account, PATIO_IN_BROWSER, { mayBeSignedIn: true });
+    expect(shown, account.status).toEqual({ status: "found", garden: PATIO });
+  }
+});
+
 test("signed-out visitor can create a garden right away", () => {
   for (const account of [LOADING, UNAVAILABLE, SIGNED_OUT]) {
     const shown = gardenToShow(account, NOT_IN_BROWSER, { mayBeSignedIn: false });
@@ -69,23 +86,6 @@ test("signed-in gardener can only create one once the server says there is none"
 
   expect(gardenToShow(EMPTY_ACCOUNT, NOT_IN_BROWSER, signedIn)).toEqual({ status: "none" });
   expect(gardenToShow(SIGNED_OUT, NOT_IN_BROWSER, signedIn)).toEqual({ status: "none" });
-});
-
-test("browser's garden shows unless the account has one", () => {
-  for (const account of [LOADING, UNAVAILABLE, SIGNED_OUT, EMPTY_ACCOUNT]) {
-    const shown = gardenToShow(account, PATIO_IN_BROWSER, { mayBeSignedIn: true });
-    expect(shown, account.status).toEqual({ status: "found", garden: PATIO });
-  }
-});
-
-test("account's garden always shows", () => {
-  const account = { status: "loaded" as const, gardens: [BACKYARD] };
-  const shown = { status: "found", garden: BACKYARD };
-
-  for (const mayBeSignedIn of [true, false]) {
-    expect(gardenToShow(account, NOT_IN_BROWSER, { mayBeSignedIn })).toEqual(shown);
-    expect(gardenToShow(account, PATIO_IN_BROWSER, { mayBeSignedIn })).toEqual(shown);
-  }
 });
 
 function serverAnswers(response: Response) {

@@ -24,19 +24,6 @@ async fn signed_out_session_stops_working(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn signing_out_keeps_other_devices_signed_in(pool: PgPool) {
-    let laptop = sign_in(&pool, "fern-id", "fern@example.com").await;
-    let phone = sign_in(&pool, "fern-id", "fern@example.com").await;
-
-    sign_out(&pool, &laptop, "same-origin").await;
-
-    let on_laptop = email_shown(&pool, &laptop).await;
-    let on_phone = email_shown(&pool, &phone).await;
-    assert_eq!(on_laptop, None);
-    assert_eq!(on_phone.as_deref(), Some("fern@example.com"));
-}
-
-#[sqlx::test]
 async fn signing_out_removes_cookie(pool: PgPool) {
     let session = sign_in(&pool, "fern-id", "fern@example.com").await;
 
@@ -53,6 +40,19 @@ async fn signing_out_removes_cookie(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn signing_out_keeps_other_devices_signed_in(pool: PgPool) {
+    let laptop = sign_in(&pool, "fern-id", "fern@example.com").await;
+    let phone = sign_in(&pool, "fern-id", "fern@example.com").await;
+
+    sign_out(&pool, &laptop, "same-origin").await;
+
+    let on_laptop = email_shown(&pool, &laptop).await;
+    let on_phone = email_shown(&pool, &phone).await;
+    assert_eq!(on_laptop, None);
+    assert_eq!(on_phone.as_deref(), Some("fern@example.com"));
+}
+
+#[sqlx::test]
 async fn signing_out_twice_is_fine(pool: PgPool) {
     let session = sign_in(&pool, "fern-id", "fern@example.com").await;
 
@@ -60,17 +60,6 @@ async fn signing_out_twice_is_fine(pool: PgPool) {
     let response = sign_out(&pool, &session, "same-origin").await;
 
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
-}
-
-#[sqlx::test]
-async fn failed_sign_out_is_reported(pool: PgPool) {
-    let session = sign_in(&pool, "fern-id", "fern@example.com").await;
-    pool.close().await;
-
-    let response = sign_out(&pool, &session, "same-origin").await;
-
-    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(response.headers().get(SET_COOKIE), None);
 }
 
 #[sqlx::test]
@@ -82,6 +71,17 @@ async fn other_website_cannot_sign_out(pool: PgPool) {
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let email = email_shown(&pool, &session).await;
     assert_eq!(email.as_deref(), Some("fern@example.com"));
+}
+
+#[sqlx::test]
+async fn failed_sign_out_is_reported(pool: PgPool) {
+    let session = sign_in(&pool, "fern-id", "fern@example.com").await;
+    pool.close().await;
+
+    let response = sign_out(&pool, &session, "same-origin").await;
+
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(response.headers().get(SET_COOKIE), None);
 }
 
 async fn sign_out(pool: &PgPool, session_id: &str, sent_from: &str) -> Response {

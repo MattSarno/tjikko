@@ -3,6 +3,16 @@ use sqlx::PgPool;
 use crate::browser::{email_shown, sign_in};
 
 #[sqlx::test]
+async fn visiting_keeps_you_signed_in(pool: PgPool) {
+    let session = sign_in(&pool, "fern-id", "fern@example.com").await;
+
+    for _ in 1..=3 {
+        let_days_pass(&pool, 29).await;
+        assert_signed_in(&pool, &session).await;
+    }
+}
+
+#[sqlx::test]
 async fn thirty_days_away_signs_you_out(pool: PgPool) {
     let session = sign_in(&pool, "fern-id", "fern@example.com").await;
 
@@ -21,16 +31,6 @@ async fn visiting_does_not_revive_an_expired_session(pool: PgPool) {
 
     assert_eq!(first_visit, None);
     assert_eq!(second_visit, None);
-}
-
-#[sqlx::test]
-async fn visiting_keeps_you_signed_in(pool: PgPool) {
-    let session = sign_in(&pool, "fern-id", "fern@example.com").await;
-
-    for _ in 1..=3 {
-        let_days_pass(&pool, 29).await;
-        assert_signed_in(&pool, &session).await;
-    }
 }
 
 #[sqlx::test]

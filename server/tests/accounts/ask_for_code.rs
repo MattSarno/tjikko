@@ -34,6 +34,33 @@ async fn asking_for_code_says_how_long_it_is(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn unusual_email_can_still_ask_for_code(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    for email in [
+        "fern+garden@example.com",
+        "o'fern@example.com",
+        "f@garden.example.co.uk",
+        "fern_1@xn--bcher-kva.example",
+    ] {
+        let status = ask_for_code(&pool, &neon, email).await;
+        assert_eq!(status, StatusCode::OK, "for {email:?}");
+    }
+}
+
+#[sqlx::test]
+async fn asking_for_code_hides_who_has_account(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    sign_in(&pool, "fern-id", "fern@example.com").await;
+
+    let with_account = ask_for_code(&pool, &neon, "fern@example.com").await;
+    let without_account = ask_for_code(&pool, &neon, "moss@example.com").await;
+
+    assert_eq!(with_account, without_account);
+    assert_eq!(neon.emailed(), ["fern@example.com", "moss@example.com"]);
+}
+
+#[sqlx::test]
 async fn cookie_from_asking_is_locked_down(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
@@ -71,6 +98,21 @@ async fn other_website_cannot_ask_for_code(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn related_website_cannot_ask_for_code(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+
+    let headers = [
+        ("Host", "localhost:5173"),
+        ("Origin", "http://blog.localhost:5173"),
+        ("Sec-Fetch-Site", "same-site"),
+    ];
+    let status = ask_with_headers(pool, &neon, &headers).await;
+
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(neon.emailed().is_empty());
+}
+
+#[sqlx::test]
 async fn other_website_in_older_browser_cannot_ask_for_code(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
@@ -90,40 +132,17 @@ async fn other_website_in_older_browser_cannot_ask_for_code(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn asking_for_code_hides_who_has_account(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-    sign_in(&pool, "fern-id", "fern@example.com").await;
-
-    let with_account = ask_for_code(&pool, &neon, "fern@example.com").await;
-    let without_account = ask_for_code(&pool, &neon, "moss@example.com").await;
-
-    assert_eq!(with_account, without_account);
-    assert_eq!(neon.emailed(), ["fern@example.com", "moss@example.com"]);
-}
-
-#[sqlx::test]
-async fn related_website_cannot_ask_for_code(pool: PgPool) {
+async fn older_browser_behind_proxy_can_ask_for_code(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
     let headers = [
-        ("Host", "localhost:5173"),
-        ("Origin", "http://blog.localhost:5173"),
-        ("Sec-Fetch-Site", "same-site"),
+        ("Host", "localhost:8080"),
+        ("Origin", "http://localhost:5173"),
     ];
     let status = ask_with_headers(pool, &neon, &headers).await;
 
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert!(neon.emailed().is_empty());
-}
-
-#[sqlx::test]
-async fn request_hiding_its_website_cannot_ask_for_code(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-
-    let status = ask_with_headers(pool, &neon, &[("Host", "localhost:5173")]).await;
-
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert!(neon.emailed().is_empty());
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(neon.emailed(), ["fern@example.com"]);
 }
 
 #[sqlx::test]
@@ -141,28 +160,13 @@ async fn website_posing_as_our_host_cannot_ask_for_code(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn older_browser_behind_proxy_can_ask_for_code(pool: PgPool) {
+async fn request_hiding_its_website_cannot_ask_for_code(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
-    let headers = [
-        ("Host", "localhost:8080"),
-        ("Origin", "http://localhost:5173"),
-    ];
-    let status = ask_with_headers(pool, &neon, &headers).await;
+    let status = ask_with_headers(pool, &neon, &[("Host", "localhost:5173")]).await;
 
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(neon.emailed(), ["fern@example.com"]);
-}
-
-#[sqlx::test]
-async fn redirected_code_request_goes_nowhere(pool: PgPool) {
-    let other = PretendNeon::start().await;
-    let neon = PretendNeon::start_redirecting_to(&other).await;
-
-    let status = ask_for_code(&pool, &neon, "fern@example.com").await;
-
-    assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(other.emailed().is_empty());
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(neon.emailed().is_empty());
 }
 
 #[sqlx::test]
@@ -201,18 +205,14 @@ async fn incomplete_email_is_refused_before_auth_provider(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn unusual_email_can_still_ask_for_code(pool: PgPool) {
-    let neon = PretendNeon::start().await;
+async fn redirected_code_request_goes_nowhere(pool: PgPool) {
+    let other = PretendNeon::start().await;
+    let neon = PretendNeon::start_redirecting_to(&other).await;
 
-    for email in [
-        "fern+garden@example.com",
-        "o'fern@example.com",
-        "f@garden.example.co.uk",
-        "fern_1@xn--bcher-kva.example",
-    ] {
-        let status = ask_for_code(&pool, &neon, email).await;
-        assert_eq!(status, StatusCode::OK, "for {email:?}");
-    }
+    let status = ask_for_code(&pool, &neon, "fern@example.com").await;
+
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(other.emailed().is_empty());
 }
 
 async fn ask_for_code(pool: &PgPool, neon: &PretendNeon, email: &str) -> StatusCode {

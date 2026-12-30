@@ -40,19 +40,15 @@ async fn signing_in_with_new_email_keeps_same_account(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn session_cookie_is_locked_down_and_lasts_a_year(pool: PgPool) {
+async fn signing_in_again_ends_previous_session(pool: PgPool) {
     let neon = PretendNeon::start().await;
+    let previous = sign_in(&pool, "fern-id", "fern@example.com").await;
 
-    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+    let asked = ask_for_code(&pool, "fern@example.com").await;
+    let cookies = format!("__Host-session={previous}; {asked}");
+    try_code(&pool, &neon, RIGHT_CODE, &cookies).await;
 
-    let cookie = session_cookie(&response).expect("no session cookie was set");
-    let mut rules: Vec<&str> = cookie.split("; ").skip(1).collect();
-    rules.sort();
-    let a_year = format!("Max-Age={}", 365 * 24 * 60 * 60);
-    assert_eq!(
-        rules,
-        ["HttpOnly", &a_year, "Path=/", "SameSite=Lax", "Secure"]
-    );
+    assert_eq!(email_shown(&pool, &previous).await, None);
 }
 
 #[sqlx::test]
@@ -76,6 +72,21 @@ async fn expired_code_does_not_sign_in(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn code_stops_working_after_fifteen_minutes(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let browser = ask_for_code(&pool, "fern@example.com").await;
+    sqlx::query("UPDATE code_requests SET asked_at = asked_at - interval '15 minutes'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let response = try_code(&pool, &neon, RIGHT_CODE, &browser).await;
+
+    assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
+    assert_reason(response, "expired").await;
+}
+
+#[sqlx::test]
 async fn code_with_too_many_tries_does_not_sign_in(pool: PgPool) {
     let neon = PretendNeon::start().await;
 
@@ -83,6 +94,33 @@ async fn code_with_too_many_tries_does_not_sign_in(pool: PgPool) {
 
     assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
     assert_reason(response, "too-many-tries").await;
+}
+
+#[sqlx::test]
+async fn fifth_try_at_code_can_sign_in(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let browser = ask_for_code(&pool, "fern@example.com").await;
+    for _ in 1..=4 {
+        try_code(&pool, &neon, "000000", &browser).await;
+    }
+
+    let fifth = try_code(&pool, &neon, RIGHT_CODE, &browser).await;
+
+    assert_eq!(fifth.status(), StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
+async fn sixth_try_at_code_is_refused(pool: PgPool) {
+    let neon = PretendNeon::start().await;
+    let browser = ask_for_code(&pool, "fern@example.com").await;
+    for _ in 1..=5 {
+        try_code(&pool, &neon, "000000", &browser).await;
+    }
+
+    let sixth = try_code(&pool, &neon, RIGHT_CODE, &browser).await;
+
+    assert_not_signed_in(&sixth, StatusCode::UNAUTHORIZED);
+    assert_reason(sixth, "too-many-tries").await;
 }
 
 #[sqlx::test]
@@ -102,39 +140,19 @@ async fn bad_code_creates_no_account(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn broken_auth_provider_does_not_sign_in(pool: PgPool) {
-    let neon = PretendNeon::start_broken().await;
+async fn session_cookie_is_locked_down_and_lasts_a_year(pool: PgPool) {
+    let neon = PretendNeon::start().await;
 
     let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
 
-    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
-}
-
-#[sqlx::test]
-async fn unexpected_auth_provider_response_does_not_sign_in(pool: PgPool) {
-    let neon = PretendNeon::start_with_unexpected_responses().await;
-
-    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
-
-    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
-}
-
-#[sqlx::test]
-async fn distrusting_auth_provider_is_not_reported_as_bad_code(pool: PgPool) {
-    let neon = PretendNeon::start_distrusting_server().await;
-
-    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
-
-    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
-}
-
-#[sqlx::test]
-async fn auth_provider_limit_is_reported_as_too_many_tries(pool: PgPool) {
-    let neon = PretendNeon::start_limiting().await;
-
-    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
-
-    assert_not_signed_in(&response, StatusCode::TOO_MANY_REQUESTS);
+    let cookie = session_cookie(&response).expect("no session cookie was set");
+    let mut rules: Vec<&str> = cookie.split("; ").skip(1).collect();
+    rules.sort();
+    let a_year = format!("Max-Age={}", 365 * 24 * 60 * 60);
+    assert_eq!(
+        rules,
+        ["HttpOnly", &a_year, "Path=/", "SameSite=Lax", "Secure"]
+    );
 }
 
 #[sqlx::test]
@@ -148,40 +166,6 @@ async fn signing_in_replaces_existing_session_id(pool: PgPool) {
 
     assert_ne!(session_id(&response), planted);
     assert_eq!(email_shown(&pool, &planted).await, None);
-}
-
-#[sqlx::test]
-async fn signing_in_again_ends_previous_session(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-    let previous = sign_in(&pool, "fern-id", "fern@example.com").await;
-
-    let asked = ask_for_code(&pool, "fern@example.com").await;
-    let cookies = format!("__Host-session={previous}; {asked}");
-    try_code(&pool, &neon, RIGHT_CODE, &cookies).await;
-
-    assert_eq!(email_shown(&pool, &previous).await, None);
-}
-
-#[sqlx::test]
-async fn other_website_cannot_sign_in(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-
-    let asked = ask_for_code(&pool, "fern@example.com").await;
-    let request = sign_in_request(RIGHT_CODE, "cross-site", &asked);
-    let response = send(&pool, &neon, request).await;
-
-    assert_not_signed_in(&response, StatusCode::FORBIDDEN);
-}
-
-#[sqlx::test]
-async fn redirected_code_does_not_sign_in(pool: PgPool) {
-    let other = PretendNeon::start().await;
-    let neon = PretendNeon::start_redirecting_to(&other).await;
-
-    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
-
-    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
-    assert!(other.signed_in().is_empty());
 }
 
 #[sqlx::test]
@@ -219,45 +203,14 @@ async fn guess_from_another_browser_is_refused_before_auth_provider(pool: PgPool
 }
 
 #[sqlx::test]
-async fn fifth_try_at_code_can_sign_in(pool: PgPool) {
+async fn other_website_cannot_sign_in(pool: PgPool) {
     let neon = PretendNeon::start().await;
-    let browser = ask_for_code(&pool, "fern@example.com").await;
-    for _ in 1..=4 {
-        try_code(&pool, &neon, "000000", &browser).await;
-    }
 
-    let fifth = try_code(&pool, &neon, RIGHT_CODE, &browser).await;
+    let asked = ask_for_code(&pool, "fern@example.com").await;
+    let request = sign_in_request(RIGHT_CODE, "cross-site", &asked);
+    let response = send(&pool, &neon, request).await;
 
-    assert_eq!(fifth.status(), StatusCode::NO_CONTENT);
-}
-
-#[sqlx::test]
-async fn sixth_try_at_code_is_refused(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-    let browser = ask_for_code(&pool, "fern@example.com").await;
-    for _ in 1..=5 {
-        try_code(&pool, &neon, "000000", &browser).await;
-    }
-
-    let sixth = try_code(&pool, &neon, RIGHT_CODE, &browser).await;
-
-    assert_not_signed_in(&sixth, StatusCode::UNAUTHORIZED);
-    assert_reason(sixth, "too-many-tries").await;
-}
-
-#[sqlx::test]
-async fn code_stops_working_after_fifteen_minutes(pool: PgPool) {
-    let neon = PretendNeon::start().await;
-    let browser = ask_for_code(&pool, "fern@example.com").await;
-    sqlx::query("UPDATE code_requests SET asked_at = asked_at - interval '15 minutes'")
-        .execute(&pool)
-        .await
-        .unwrap();
-
-    let response = try_code(&pool, &neon, RIGHT_CODE, &browser).await;
-
-    assert_not_signed_in(&response, StatusCode::UNAUTHORIZED);
-    assert_reason(response, "expired").await;
+    assert_not_signed_in(&response, StatusCode::FORBIDDEN);
 }
 
 #[sqlx::test]
@@ -280,6 +233,53 @@ async fn impossible_email_cannot_sign_in(pool: PgPool) {
     let response = send(&pool, &broken, request).await;
 
     assert_not_signed_in(&response, StatusCode::BAD_REQUEST);
+}
+
+#[sqlx::test]
+async fn auth_provider_limit_is_reported_as_too_many_tries(pool: PgPool) {
+    let neon = PretendNeon::start_limiting().await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    assert_not_signed_in(&response, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[sqlx::test]
+async fn broken_auth_provider_does_not_sign_in(pool: PgPool) {
+    let neon = PretendNeon::start_broken().await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
+}
+
+#[sqlx::test]
+async fn unexpected_auth_provider_response_does_not_sign_in(pool: PgPool) {
+    let neon = PretendNeon::start_with_unexpected_responses().await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
+}
+
+#[sqlx::test]
+async fn distrusting_auth_provider_is_not_reported_as_bad_code(pool: PgPool) {
+    let neon = PretendNeon::start_distrusting_server().await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
+}
+
+#[sqlx::test]
+async fn redirected_code_does_not_sign_in(pool: PgPool) {
+    let other = PretendNeon::start().await;
+    let neon = PretendNeon::start_redirecting_to(&other).await;
+
+    let response = sign_in_with_code(&pool, &neon, RIGHT_CODE).await;
+
+    assert_not_signed_in(&response, StatusCode::BAD_GATEWAY);
+    assert!(other.signed_in().is_empty());
 }
 
 #[sqlx::test]
