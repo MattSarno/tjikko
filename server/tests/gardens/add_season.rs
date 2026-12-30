@@ -110,6 +110,19 @@ async fn break_skips_to_season_not_over_yet(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn missing_current_season_is_offered_first(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let garden = create_garden(&pool, &fern, SUMMER, JULY_2027).await;
+
+    let day_after_summer_2029 = "2029-10-02";
+    loaded(add_season(&pool, &fern, garden, SUMMER_2030, day_after_summer_2029).await).await;
+
+    let last_day_of_summer_2029 = "2029-10-01";
+    let offered = seasons(&pool, &fern, garden, last_day_of_summer_2029).await;
+    assert_eq!(offered.next.unwrap(), SUMMER_2029);
+}
+
+#[sqlx::test]
 async fn seasons_cannot_be_planned_ahead_forever(pool: PgPool) {
     let fern = sign_in(&pool, "fern").await;
     let garden = create_garden(&pool, &fern, SUMMER, JULY_2027).await;
