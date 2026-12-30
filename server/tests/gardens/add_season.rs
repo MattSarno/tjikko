@@ -136,6 +136,15 @@ async fn seasons_cannot_be_planned_ahead_forever(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn planning_ahead_cannot_skip_a_year(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let garden = create_garden(&pool, &fern, SUMMER, JULY_2027).await;
+
+    let skipping_2028 = add_season(&pool, &fern, garden, SUMMER_2029, JULY_2027).await;
+    assert_refused(skipping_2028, StatusCode::CONFLICT, "too-far-ahead").await;
+}
+
+#[sqlx::test]
 async fn another_season_can_be_planned_once_one_begins(pool: PgPool) {
     let fern = sign_in(&pool, "fern").await;
     let garden = create_garden(&pool, &fern, SUMMER, JULY_2027).await;

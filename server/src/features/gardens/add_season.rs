@@ -31,7 +31,11 @@ pub async fn add_season(
     if seasons.contains(&season) {
         return Ok(Json(GardenSeasons::new(&growing_season, seasons, today)));
     }
-    if !can_add_season(&season, &seasons, today) {
+
+    let has_begun = season.start <= today;
+    let is_next = season == growing_season.next_season(&seasons, today);
+    let skips_ahead = !has_begun && !is_next;
+    if skips_ahead || !can_add_season(&season, &seasons, today) {
         return Err(GardenError::TooFarAhead.into());
     }
 
