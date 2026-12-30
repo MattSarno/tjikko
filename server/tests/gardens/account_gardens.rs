@@ -331,6 +331,29 @@ async fn every_browser_season_is_checked(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn browser_garden_cannot_bring_too_many_seasons(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let current = ("2026-10-01", "2027-04-05");
+    let next = ("2027-10-01", "2028-04-05");
+
+    let mut far_ahead = Vec::new();
+    for year in 2027..2047 {
+        far_ahead.push((format!("{year}-10-01"), format!("{}-04-05", year + 1)));
+    }
+    let mut too_many = vec![current];
+    for (start, end) in &far_ahead {
+        too_many.push((start, end));
+    }
+
+    let refused = save_browser_garden(&pool, &fern, &with_seasons(&too_many)).await;
+    assert_refused(refused, StatusCode::CONFLICT, "too-far-ahead").await;
+    assert_eq!(gardens(&pool, &fern).await, []);
+
+    let allowed = save_browser_garden(&pool, &fern, &with_seasons(&[current, next])).await;
+    assert_eq!(created(allowed).await.seasons.len(), 2);
+}
+
+#[sqlx::test]
 async fn refused_browser_garden_is_not_saved(pool: PgPool) {
     let fern = sign_in(&pool, "fern").await;
 
