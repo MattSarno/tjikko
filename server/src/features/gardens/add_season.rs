@@ -7,10 +7,9 @@ use sqlx::{PgConnection, PgPool};
 use super::{
     garden_error::GardenError,
     get_seasons::{GardenSeasons, load_growing_season},
-    load_gardens::load_seasons,
     season_error::SeasonError,
     season_limit::can_add_season,
-    seasons::{Season, save_season},
+    seasons::{Season, load_seasons, save_season},
 };
 use crate::features::{accounts::CurrentUser, time::Today};
 
