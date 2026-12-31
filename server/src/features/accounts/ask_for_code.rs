@@ -15,7 +15,7 @@ use super::{
 use crate::features::sign_in_codes::{CodeDelivery, SignInCodes};
 
 #[derive(Deserialize)]
-pub struct CodeRequest {
+pub struct AskForCodeRequest {
     email: String,
 }
 
@@ -28,7 +28,7 @@ pub struct SentCode {
 pub async fn ask_for_code(
     State((pool, limits, codes)): State<(PgPool, SignInLimits, SignInCodes)>,
     headers: HeaderMap,
-    Json(request): Json<CodeRequest>,
+    Json(request): Json<AskForCodeRequest>,
 ) -> response::Result<(Option<RetryAfter>, CookieJar, Json<SentCode>)> {
     if !is_possible_email(&request.email) {
         return Err(StatusCode::BAD_REQUEST.into());

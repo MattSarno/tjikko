@@ -47,7 +47,7 @@ impl IntoResponse for SaveError {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct GardenToSave {
+pub struct SaveGardenRequest {
     name: String,
     growing_season: GrowingSeasonRequest,
     seasons: Option<Vec<Season>>,
@@ -63,9 +63,9 @@ pub async fn save_garden(
     user: Option<CurrentUser>,
     State(pool): State<PgPool>,
     Today(today): Today,
-    Json(sent): Json<GardenToSave>,
+    Json(request): Json<SaveGardenRequest>,
 ) -> response::Result<Json<Garden>> {
-    let garden = check_garden(sent, today)?;
+    let garden = check_garden(request, today)?;
 
     match user {
         Some(CurrentUser(user)) => Ok(Json(add_to_account(&pool, user.id, garden).await?)),
@@ -73,12 +73,12 @@ pub async fn save_garden(
     }
 }
 
-fn check_garden(sent: GardenToSave, today: Date) -> Result<Garden, GardenError> {
-    let name = Garden::check_name(&sent.name)?;
-    let GrowingSeasonRequest { start, end } = sent.growing_season;
+fn check_garden(request: SaveGardenRequest, today: Date) -> Result<Garden, GardenError> {
+    let name = Garden::check_name(&request.name)?;
+    let GrowingSeasonRequest { start, end } = request.growing_season;
     let growing_season = GrowingSeason::new(start, end)?;
 
-    let seasons = match sent.seasons {
+    let seasons = match request.seasons {
         None => vec![growing_season.season_for(today)],
         Some(seasons) => {
             growing_season.check_seasons(&seasons)?;

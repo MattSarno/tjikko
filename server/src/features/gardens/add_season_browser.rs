@@ -9,7 +9,7 @@ use crate::features::time::{MonthDay, Today};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SeasonToAdd {
+pub struct AddSeasonBrowserRequest {
     growing_season: GrowingSeasonRequest,
     seasons: Vec<Season>,
     season_to_add: Season,
@@ -23,13 +23,13 @@ struct GrowingSeasonRequest {
 
 pub async fn add_season_browser(
     Today(today): Today,
-    Json(garden): Json<SeasonToAdd>,
+    Json(request): Json<AddSeasonBrowserRequest>,
 ) -> Result<Json<GardenSeasons>, GardenError> {
-    let SeasonToAdd {
+    let AddSeasonBrowserRequest {
         growing_season,
         mut seasons,
         season_to_add,
-    } = garden;
+    } = request;
     let growing_season = GrowingSeason::new(growing_season.start, growing_season.end)?;
     growing_season.check_seasons(&seasons)?;
     growing_season.check_season(&season_to_add)?;

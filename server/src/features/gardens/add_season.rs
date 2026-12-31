@@ -2,6 +2,7 @@ use axum::{
     Json,
     extract::{Path, State},
 };
+use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
 
 use super::{
@@ -11,15 +12,28 @@ use super::{
     season_limit::can_add_season,
     seasons::{Season, load_seasons, save_season},
 };
-use crate::features::{accounts::CurrentUser, time::Today};
+use crate::features::{
+    accounts::CurrentUser,
+    time::{Date, Today},
+};
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddSeasonRequest {
+    starts_on: Date,
+    ends_on: Date,
+}
 
 pub async fn add_season(
     CurrentUser(user): CurrentUser,
     State(pool): State<PgPool>,
     Path(garden_id): Path<i64>,
     Today(today): Today,
-    Json(season): Json<Season>,
+    Json(request): Json<AddSeasonRequest>,
 ) -> Result<Json<GardenSeasons>, SeasonError> {
+    let AddSeasonRequest { starts_on, ends_on } = request;
+    let season = Season { starts_on, ends_on };
+
     let mut transaction = pool.begin().await?;
     wait_for_other_seasons(&mut transaction, user.id, garden_id).await?;
 
