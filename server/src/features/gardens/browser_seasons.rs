@@ -32,7 +32,7 @@ pub async fn browser_seasons(
                 return Err(GardenError::TooFarAhead);
             }
             seasons.push(season);
-            seasons.sort_by_key(|season| season.end.year);
+            seasons.sort_by_key(|season| season.ends_on.year);
         }
     }
 

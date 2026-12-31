@@ -9,11 +9,11 @@ pub fn can_add_season(
     saved_seasons: &[Season],
     today: Date,
 ) -> bool {
-    let has_begun = season.start <= today;
+    let has_begun = season.starts_on <= today;
     let is_next = *season == growing_season.next_season(saved_seasons, today);
     let mut seasons_ahead = 0;
     for saved in saved_seasons {
-        if saved.start > today {
+        if saved.starts_on > today {
             seasons_ahead += 1;
         }
     }

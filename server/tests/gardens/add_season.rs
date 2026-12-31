@@ -46,16 +46,17 @@ struct Seasons {
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 struct Season {
-    start: Cow<'static, str>,
-    end: Cow<'static, str>,
+    starts_on: Cow<'static, str>,
+    ends_on: Cow<'static, str>,
 }
 
 impl Season {
-    const fn new(start: &'static str, end: &'static str) -> Self {
+    const fn new(starts_on: &'static str, ends_on: &'static str) -> Self {
         Self {
-            start: Cow::Borrowed(start),
-            end: Cow::Borrowed(end),
+            starts_on: Cow::Borrowed(starts_on),
+            ends_on: Cow::Borrowed(ends_on),
         }
     }
 }
@@ -314,8 +315,8 @@ async fn add_season(
     season: Season,
     today: &str,
 ) -> Response {
-    let Season { start, end } = season;
-    let body = format!(r#"{{ "start": "{start}", "end": "{end}" }}"#);
+    let Season { starts_on, ends_on } = season;
+    let body = format!(r#"{{ "startsOn": "{starts_on}", "endsOn": "{ends_on}" }}"#);
 
     post(
         today,
@@ -377,7 +378,7 @@ async fn read<T: DeserializeOwned>(response: Response) -> T {
 
 fn summer(year: usize) -> Season {
     Season {
-        start: format!("{year}-05-15").into(),
-        end: format!("{year}-10-01").into(),
+        starts_on: format!("{year}-05-15").into(),
+        ends_on: format!("{year}-10-01").into(),
     }
 }

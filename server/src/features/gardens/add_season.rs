@@ -51,8 +51,8 @@ pub async fn save_season(
          VALUES ($1, $2::text::date, $3::text::date)",
     )
     .bind(garden_id)
-    .bind(season.start.to_string())
-    .bind(season.end.to_string())
+    .bind(season.starts_on.to_string())
+    .bind(season.ends_on.to_string())
     .execute(database)
     .await?;
 

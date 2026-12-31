@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const NEW_GARDEN = { name: "Backyard", growingSeason: { start: "05-15", end: "10-01" } };
-const GARDEN = { ...NEW_GARDEN, seasons: [{ start: "2027-05-15", end: "2027-10-01" }] };
+const GARDEN = { ...NEW_GARDEN, seasons: [{ startsOn: "2027-05-15", endsOn: "2027-10-01" }] };
 const ACCOUNT_GARDEN = { id: 1, ...GARDEN };
 
 beforeEach(() => {

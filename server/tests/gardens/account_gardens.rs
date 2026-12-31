@@ -30,19 +30,19 @@ const NAMELESS: &str = r#"{
 const BACKYARD_IN_BROWSER: &str = r#"{
     "name": "Backyard",
     "growingSeason": { "start": "10-01", "end": "04-05" },
-    "seasons": [{ "start": "2024-10-01", "end": "2025-04-05" }]
+    "seasons": [{ "startsOn": "2024-10-01", "endsOn": "2025-04-05" }]
 }"#;
 
 const PATIO_IN_BROWSER: &str = r#"{
     "name": "Patio",
     "growingSeason": { "start": "05-15", "end": "10-01" },
-    "seasons": [{ "start": "2025-05-15", "end": "2025-10-01" }]
+    "seasons": [{ "startsOn": "2025-05-15", "endsOn": "2025-10-01" }]
 }"#;
 
 const NAMELESS_IN_BROWSER: &str = r#"{
     "name": "",
     "growingSeason": { "start": "10-01", "end": "04-05" },
-    "seasons": [{ "start": "2024-10-01", "end": "2025-04-05" }]
+    "seasons": [{ "startsOn": "2024-10-01", "endsOn": "2025-04-05" }]
 }"#;
 
 #[derive(Debug, Deserialize, PartialEq)]
@@ -61,9 +61,10 @@ struct GrowingSeason {
 }
 
 #[derive(Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 struct Season {
-    start: String,
-    end: String,
+    starts_on: String,
+    ends_on: String,
 }
 
 #[derive(Deserialize)]
@@ -303,14 +304,14 @@ async fn browser_garden_cannot_claim_someone_elses(pool: PgPool) {
 #[sqlx::test]
 async fn browser_garden_season_must_fit_growing_season(pool: PgPool) {
     let fern = sign_in(&pool, "fern").await;
-    let season = r#"{ "start": "2024-10-01", "end": "2025-04-05" }"#;
+    let season = r#"{ "startsOn": "2024-10-01", "endsOn": "2025-04-05" }"#;
 
     for seasons in [
         "",
         &format!("{season}, {season}"),
-        r#"{ "start": "2024-10-02", "end": "2025-04-05" }"#,
-        r#"{ "start": "2023-10-01", "end": "2025-04-05" }"#,
-        r#"{ "start": "1998-10-01", "end": "1999-04-05" }"#,
+        r#"{ "startsOn": "2024-10-02", "endsOn": "2025-04-05" }"#,
+        r#"{ "startsOn": "2023-10-01", "endsOn": "2025-04-05" }"#,
+        r#"{ "startsOn": "1998-10-01", "endsOn": "1999-04-05" }"#,
     ] {
         let garden = BACKYARD_IN_BROWSER.replace(season, seasons);
         let response = save_browser_garden(&pool, &fern, &garden).await;
@@ -532,12 +533,14 @@ async fn assert_refused(response: Response, status: StatusCode, problem: &str) {
 
 fn with_seasons(seasons: &[(&str, &str)]) -> String {
     let mut all = Vec::new();
-    for (start, end) in seasons {
-        all.push(format!(r#"{{ "start": "{start}", "end": "{end}" }}"#));
+    for (starts_on, ends_on) in seasons {
+        all.push(format!(
+            r#"{{ "startsOn": "{starts_on}", "endsOn": "{ends_on}" }}"#
+        ));
     }
 
     BACKYARD_IN_BROWSER.replace(
-        r#"{ "start": "2024-10-01", "end": "2025-04-05" }"#,
+        r#"{ "startsOn": "2024-10-01", "endsOn": "2025-04-05" }"#,
         &all.join(", "),
     )
 }
@@ -549,9 +552,9 @@ fn growing_season(start: &str, end: &str) -> GrowingSeason {
     }
 }
 
-fn season(start: &str, end: &str) -> Season {
+fn season(starts_on: &str, ends_on: &str) -> Season {
     Season {
-        start: start.to_string(),
-        end: end.to_string(),
+        starts_on: starts_on.to_string(),
+        ends_on: ends_on.to_string(),
     }
 }

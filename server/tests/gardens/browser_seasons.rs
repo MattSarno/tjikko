@@ -10,13 +10,13 @@ use crate::browser::send_on;
 
 const GARDEN: &str = r#"{
     "growingSeason": { "start": "05-15", "end": "10-01" },
-    "seasons": [{ "start": "2027-05-15", "end": "2027-10-01" }]
+    "seasons": [{ "startsOn": "2027-05-15", "endsOn": "2027-10-01" }]
 }"#;
 
 const GARDEN_ADDING_2028: &str = r#"{
     "growingSeason": { "start": "05-15", "end": "10-01" },
-    "seasons": [{ "start": "2027-05-15", "end": "2027-10-01" }],
-    "seasonToAdd": { "start": "2028-05-15", "end": "2028-10-01" }
+    "seasons": [{ "startsOn": "2027-05-15", "endsOn": "2027-10-01" }],
+    "seasonToAdd": { "startsOn": "2028-05-15", "endsOn": "2028-10-01" }
 }"#;
 
 #[derive(Deserialize)]
@@ -26,9 +26,10 @@ struct Seasons {
 }
 
 #[derive(Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 struct Season {
-    start: String,
-    end: String,
+    starts_on: String,
+    ends_on: String,
 }
 
 #[tokio::test]
@@ -58,7 +59,7 @@ async fn seasons_of(garden: &'static str) -> Seasons {
 
 fn summer(year: u32) -> Season {
     Season {
-        start: format!("{year}-05-15"),
-        end: format!("{year}-10-01"),
+        starts_on: format!("{year}-05-15"),
+        ends_on: format!("{year}-10-01"),
     }
 }

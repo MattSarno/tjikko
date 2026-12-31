@@ -5,11 +5,11 @@ import { savedGarden, saveGarden } from "../../src/features/gardens/saved-garden
 const BACKYARD = {
   name: "Backyard",
   growingSeason: { start: "05-15", end: "10-01" },
-  seasons: [{ start: "2027-05-15", end: "2027-10-01" }],
+  seasons: [{ startsOn: "2027-05-15", endsOn: "2027-10-01" }],
 };
 const LAST_YEARS_BACKYARD = {
   ...BACKYARD,
-  seasons: [{ start: "2026-05-15", end: "2026-10-01" }],
+  seasons: [{ startsOn: "2026-05-15", endsOn: "2026-10-01" }],
 };
 const PATIO = { ...BACKYARD, name: "Patio" };
 const ACCOUNT_BACKYARD = { id: 7, ...BACKYARD };

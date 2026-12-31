@@ -4,7 +4,7 @@ import { gardenToShow } from "../../src/features/gardens/garden-to-show";
 
 const DATES = {
   growingSeason: { start: "05-15", end: "10-01" },
-  seasons: [{ start: "2027-05-15", end: "2027-10-01" }],
+  seasons: [{ startsOn: "2027-05-15", endsOn: "2027-10-01" }],
 };
 const BACKYARD = { id: 1, name: "Backyard", ...DATES };
 const PATIO = { name: "Patio", ...DATES };

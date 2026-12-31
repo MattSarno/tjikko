@@ -53,16 +53,17 @@ impl GrowingSeason {
 }
 
 #[derive(Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 struct Season {
-    start: Cow<'static, str>,
-    end: Cow<'static, str>,
+    starts_on: Cow<'static, str>,
+    ends_on: Cow<'static, str>,
 }
 
 impl Season {
-    const fn new(start: &'static str, end: &'static str) -> Self {
+    const fn new(starts_on: &'static str, ends_on: &'static str) -> Self {
         Self {
-            start: Cow::Borrowed(start),
-            end: Cow::Borrowed(end),
+            starts_on: Cow::Borrowed(starts_on),
+            ends_on: Cow::Borrowed(ends_on),
         }
     }
 }
@@ -121,7 +122,7 @@ async fn today_is_where_the_gardener_is() {
     ] {
         let response = create_garden_from(minutes_from_utc, clock, "Backyard", SUMMER).await;
         let garden = created(response).await;
-        assert_eq!(garden.seasons[0].start, expected_start, "for {place}");
+        assert_eq!(garden.seasons[0].starts_on, expected_start, "for {place}");
     }
 }
 

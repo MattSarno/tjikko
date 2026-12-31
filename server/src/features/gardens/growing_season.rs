@@ -31,8 +31,8 @@ impl GrowingSeason {
     }
 
     pub fn check_season(&self, season: &Season) -> Result<(), GardenError> {
-        let is_allowed =
-            YEARS_ALLOWED.contains(&season.end.year) && *season == self.season_for(season.end);
+        let is_allowed = YEARS_ALLOWED.contains(&season.ends_on.year)
+            && *season == self.season_for(season.ends_on);
 
         is_allowed
             .then_some(())
@@ -44,7 +44,7 @@ impl GrowingSeason {
             self.check_season(season)?;
         }
 
-        let in_order = seasons.is_sorted_by(|earlier, later| earlier.end < later.end);
+        let in_order = seasons.is_sorted_by(|earlier, later| earlier.ends_on < later.ends_on);
         if seasons.is_empty() || !in_order {
             return Err(GardenError::SeasonNotAllowed);
         }
@@ -57,7 +57,7 @@ impl GrowingSeason {
 
         match saved_seasons.last() {
             Some(latest) if saved_seasons.contains(&not_over_yet) => self.season_for(Date {
-                year: latest.end.year + 1,
+                year: latest.ends_on.year + 1,
                 month_day: self.end,
             }),
             _ => not_over_yet,
@@ -80,11 +80,11 @@ impl GrowingSeason {
         };
 
         Season {
-            start: Date {
+            starts_on: Date {
                 year: start_year,
                 month_day: self.start,
             },
-            end: Date {
+            ends_on: Date {
                 year: end_year,
                 month_day: self.end,
             },
