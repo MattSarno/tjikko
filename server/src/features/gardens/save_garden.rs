@@ -7,7 +7,7 @@ use super::{
     garden::Garden,
     garden_error::GardenError,
     garden_name::check_name,
-    growing_season::{Dates, GrowingSeason},
+    growing_season::{GrowingSeason, Season, SentGrowingSeason},
     season_limit::can_add_season,
 };
 use crate::features::{
@@ -19,8 +19,8 @@ use crate::features::{
 #[serde(rename_all = "camelCase")]
 pub struct GardenToSave {
     name: String,
-    growing_season: Dates,
-    seasons: Option<Vec<Dates>>,
+    growing_season: SentGrowingSeason,
+    seasons: Option<Vec<Season>>,
 }
 
 pub async fn save_garden(
@@ -42,7 +42,10 @@ fn check_garden(sent: GardenToSave, today: Date) -> Result<Garden, GardenError> 
     let growing_season = GrowingSeason::parse(&sent.growing_season)?;
     let seasons = match sent.seasons {
         None => vec![growing_season.season_for(today)],
-        Some(seasons) => growing_season.check_seasons(&seasons)?,
+        Some(seasons) => {
+            growing_season.check_seasons(&seasons)?;
+            seasons
+        }
     };
 
     for (index, season) in seasons.iter().enumerate() {

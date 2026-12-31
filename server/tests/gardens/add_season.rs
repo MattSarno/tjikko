@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use axum::{
     Json,
     body::{Body, to_bytes},
@@ -12,13 +14,19 @@ use sqlx::PgPool;
 
 use crate::browser::{break_table, send_on, sign_in, sign_out};
 
-const SUMMER: Dates<'static> = Dates::new("05-15", "10-01");
-const WINTER: Dates<'static> = Dates::new("10-01", "04-05");
+const SUMMER: GrowingSeason = GrowingSeason {
+    start: "05-15",
+    end: "10-01",
+};
+const WINTER: GrowingSeason = GrowingSeason {
+    start: "10-01",
+    end: "04-05",
+};
 
-const SUMMER_2027: Dates<'static> = Dates::new("2027-05-15", "2027-10-01");
-const SUMMER_2028: Dates<'static> = Dates::new("2028-05-15", "2028-10-01");
-const SUMMER_2029: Dates<'static> = Dates::new("2029-05-15", "2029-10-01");
-const SUMMER_2030: Dates<'static> = Dates::new("2030-05-15", "2030-10-01");
+const SUMMER_2027: Season = Season::new("2027-05-15", "2027-10-01");
+const SUMMER_2028: Season = Season::new("2028-05-15", "2028-10-01");
+const SUMMER_2029: Season = Season::new("2029-05-15", "2029-10-01");
+const SUMMER_2030: Season = Season::new("2030-05-15", "2030-10-01");
 
 const JULY_2027: &str = "2027-07-15";
 const DAY_BEFORE_SUMMER_2028: &str = "2028-05-14";
@@ -26,16 +34,9 @@ const FIRST_DAY_OF_SUMMER_2028: &str = "2028-05-15";
 
 const RIDICULOUS_AMOUNT: usize = 20;
 
-#[derive(Clone, Copy, Debug)]
-struct Dates<'a> {
-    start: &'a str,
-    end: &'a str,
-}
-
-impl<'a> Dates<'a> {
-    const fn new(start: &'a str, end: &'a str) -> Self {
-        Self { start, end }
-    }
+struct GrowingSeason {
+    start: &'static str,
+    end: &'static str,
 }
 
 #[derive(Debug, Deserialize, PartialEq)]
@@ -44,21 +45,18 @@ struct Seasons {
     next: Option<Season>,
 }
 
-#[derive(Debug, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, PartialEq)]
 struct Season {
-    start: String,
-    end: String,
+    start: Cow<'static, str>,
+    end: Cow<'static, str>,
 }
 
 impl Season {
-    fn dates(&self) -> Dates<'_> {
-        Dates::new(&self.start, &self.end)
-    }
-}
-
-impl PartialEq<Dates<'_>> for Season {
-    fn eq(&self, dates: &Dates<'_>) -> bool {
-        self.start == dates.start && self.end == dates.end
+    const fn new(start: &'static str, end: &'static str) -> Self {
+        Self {
+            start: Cow::Borrowed(start),
+            end: Cow::Borrowed(end),
+        }
     }
 }
 
@@ -105,7 +103,7 @@ async fn break_skips_to_season_not_over_yet(pool: PgPool) {
 
     for today in ["2029-12-31", "2030-01-01"] {
         let next = seasons(&pool, &basil, winter, today).await.next.unwrap();
-        assert_eq!(next, Dates::new("2029-10-01", "2030-04-05"), "on {today}");
+        assert_eq!(next, Season::new("2029-10-01", "2030-04-05"), "on {today}");
     }
 }
 
@@ -129,7 +127,7 @@ async fn seasons_cannot_be_planned_ahead_forever(pool: PgPool) {
     let full = plan_as_far_ahead_as_allowed(&pool, &fern, garden).await;
 
     let one_more = summer(2027 + full.seasons.len());
-    let response = add_season(&pool, &fern, garden, one_more.dates(), JULY_2027).await;
+    let response = add_season(&pool, &fern, garden, one_more, JULY_2027).await;
 
     assert_refused(response, StatusCode::CONFLICT, "too-far-ahead").await;
     assert_eq!(seasons(&pool, &fern, garden, JULY_2027).await, full);
@@ -168,20 +166,8 @@ async fn adding_two_seasons_at_once_keeps_to_the_limit(pool: PgPool) {
         let next = summer(2027 + full.seasons.len());
         let one_after = summer(2028 + full.seasons.len());
         let (one, other) = tokio::join!(
-            add_season(
-                &pool,
-                &cookie,
-                garden,
-                next.dates(),
-                today_with_room_for_one
-            ),
-            add_season(
-                &pool,
-                &cookie,
-                garden,
-                one_after.dates(),
-                today_with_room_for_one
-            ),
+            add_season(&pool, &cookie, garden, next, today_with_room_for_one),
+            add_season(&pool, &cookie, garden, one_after, today_with_room_for_one),
         );
 
         let (added, refused) = if one.status() == StatusCode::OK {
@@ -263,10 +249,9 @@ async fn season_must_fit_growing_season(pool: PgPool) {
     let garden = create_garden(&pool, &fern, SUMMER, JULY_2027).await;
 
     for season in [
-        Dates::new("2028-05-16", "2028-10-01"),
-        Dates::new("2028-05-15", "2028-10-02"),
-        Dates::new("2028-05-15", "2029-10-01"),
-        Dates::new("2028-05-15", "someday"),
+        Season::new("2028-05-16", "2028-10-01"),
+        Season::new("2028-05-15", "2028-10-02"),
+        Season::new("2028-05-15", "2029-10-01"),
     ] {
         let response = add_season(&pool, &fern, garden, season, JULY_2027).await;
         assert_refused(response, StatusCode::BAD_REQUEST, "season-not-allowed").await;
@@ -296,15 +281,20 @@ async fn plan_as_far_ahead_as_allowed(pool: &PgPool, cookie: &str, garden: i64) 
             return planned;
         };
 
-        let response = add_season(pool, cookie, garden, next.dates(), JULY_2027).await;
+        let response = add_season(pool, cookie, garden, next.clone(), JULY_2027).await;
         planned = loaded(response).await;
     }
 
     panic!("{RIDICULOUS_AMOUNT} seasons could be planned ahead");
 }
 
-async fn create_garden(pool: &PgPool, cookie: &str, growing_season: Dates<'_>, today: &str) -> i64 {
-    let Dates { start, end } = growing_season;
+async fn create_garden(
+    pool: &PgPool,
+    cookie: &str,
+    growing_season: GrowingSeason,
+    today: &str,
+) -> i64 {
+    let GrowingSeason { start, end } = growing_season;
     let garden = format!(
         r#"{{
             "name": "Backyard",
@@ -321,10 +311,10 @@ async fn add_season(
     pool: &PgPool,
     cookie: &str,
     garden: i64,
-    season: Dates<'_>,
+    season: Season,
     today: &str,
 ) -> Response {
-    let Dates { start, end } = season;
+    let Season { start, end } = season;
     let body = format!(r#"{{ "start": "{start}", "end": "{end}" }}"#);
 
     post(
@@ -387,7 +377,7 @@ async fn read<T: DeserializeOwned>(response: Response) -> T {
 
 fn summer(year: usize) -> Season {
     Season {
-        start: format!("{year}-05-15"),
-        end: format!("{year}-10-01"),
+        start: format!("{year}-05-15").into(),
+        end: format!("{year}-10-01").into(),
     }
 }

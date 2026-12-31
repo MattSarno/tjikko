@@ -16,9 +16,9 @@ pub struct GrowingSeason {
 }
 
 impl GrowingSeason {
-    pub fn parse(dates: &Dates) -> Result<Self, GardenError> {
-        let start = MonthDay::parse_yearly(&dates.start).ok_or(GardenError::StartNotAllowed)?;
-        let end = MonthDay::parse_yearly(&dates.end).ok_or(GardenError::EndNotAllowed)?;
+    pub fn parse(sent: &SentGrowingSeason) -> Result<Self, GardenError> {
+        let start = MonthDay::parse_yearly(&sent.start).ok_or(GardenError::StartNotAllowed)?;
+        let end = MonthDay::parse_yearly(&sent.end).ok_or(GardenError::EndNotAllowed)?;
 
         if start == end {
             return Err(GardenError::DatesAreTheSame);
@@ -27,33 +27,26 @@ impl GrowingSeason {
         Ok(Self { start, end })
     }
 
-    pub fn check_season(&self, dates: &Dates) -> Result<Season, GardenError> {
-        let start = Date::parse(&dates.start).ok_or(GardenError::SeasonNotAllowed)?;
-        let end = Date::parse(&dates.end).ok_or(GardenError::SeasonNotAllowed)?;
-        let season = Season { start, end };
-
-        let is_allowed = YEARS_ALLOWED.contains(&end.year) && season == self.season_for(end);
+    pub fn check_season(&self, season: &Season) -> Result<(), GardenError> {
+        let is_allowed =
+            YEARS_ALLOWED.contains(&season.end.year) && *season == self.season_for(season.end);
 
         is_allowed
-            .then_some(season)
+            .then_some(())
             .ok_or(GardenError::SeasonNotAllowed)
     }
 
-    pub fn check_seasons(&self, sent: &[Dates]) -> Result<Vec<Season>, GardenError> {
-        let mut seasons: Vec<Season> = Vec::new();
-        for dates in sent {
-            let season = self.check_season(dates)?;
-            if seasons.last().is_some_and(|last| last.end >= season.end) {
-                return Err(GardenError::SeasonNotAllowed);
-            }
-            seasons.push(season);
+    pub fn check_seasons(&self, seasons: &[Season]) -> Result<(), GardenError> {
+        for season in seasons {
+            self.check_season(season)?;
         }
 
-        if seasons.is_empty() {
+        let in_order = seasons.is_sorted_by(|earlier, later| earlier.end < later.end);
+        if seasons.is_empty() || !in_order {
             return Err(GardenError::SeasonNotAllowed);
         }
 
-        Ok(seasons)
+        Ok(())
     }
 
     pub fn next_season(&self, saved_seasons: &[Season], today: Date) -> Season {
@@ -96,7 +89,7 @@ impl GrowingSeason {
     }
 }
 
-#[derive(PartialEq, Serialize, sqlx::FromRow)]
+#[derive(Deserialize, PartialEq, Serialize, sqlx::FromRow)]
 pub struct Season {
     #[sqlx(rename = "starts_on", try_from = "String")]
     pub start: Date,
@@ -105,7 +98,7 @@ pub struct Season {
 }
 
 #[derive(Deserialize)]
-pub struct Dates {
+pub struct SentGrowingSeason {
     pub start: String,
     pub end: String,
 }

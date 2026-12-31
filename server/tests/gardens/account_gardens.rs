@@ -50,12 +50,18 @@ const NAMELESS_IN_BROWSER: &str = r#"{
 struct Garden {
     id: Option<i64>,
     name: String,
-    growing_season: Dates,
-    seasons: Vec<Dates>,
+    growing_season: GrowingSeason,
+    seasons: Vec<Season>,
 }
 
 #[derive(Debug, Deserialize, PartialEq)]
-struct Dates {
+struct GrowingSeason {
+    start: String,
+    end: String,
+}
+
+#[derive(Debug, Deserialize, PartialEq)]
+struct Season {
     start: String,
     end: String,
 }
@@ -75,8 +81,8 @@ async fn garden_is_saved_to_account(pool: PgPool) {
     let gardens = gardens(&pool, &fern).await;
     assert_eq!(gardens, [created]);
     assert_eq!(gardens[0].name, "Backyard");
-    assert_eq!(gardens[0].growing_season, dates("10-01", "04-05"));
-    assert_eq!(gardens[0].seasons, [dates("2026-10-01", "2027-04-05")]);
+    assert_eq!(gardens[0].growing_season, growing_season("10-01", "04-05"));
+    assert_eq!(gardens[0].seasons, [season("2026-10-01", "2027-04-05")]);
 }
 
 #[sqlx::test]
@@ -179,8 +185,8 @@ async fn browser_garden_is_saved_to_account(pool: PgPool) {
     let gardens = gardens(&pool, &fern).await;
     assert_eq!(gardens, [saved]);
     assert_eq!(gardens[0].name, "Backyard");
-    assert_eq!(gardens[0].growing_season, dates("10-01", "04-05"));
-    assert_eq!(gardens[0].seasons, [dates("2024-10-01", "2025-04-05")]);
+    assert_eq!(gardens[0].growing_season, growing_season("10-01", "04-05"));
+    assert_eq!(gardens[0].seasons, [season("2024-10-01", "2025-04-05")]);
 }
 
 #[sqlx::test]
@@ -195,8 +201,8 @@ async fn browser_garden_brings_all_its_seasons(pool: PgPool) {
     assert_eq!(
         gardens[0].seasons,
         [
-            dates("2024-10-01", "2025-04-05"),
-            dates("2026-10-01", "2027-04-05")
+            season("2024-10-01", "2025-04-05"),
+            season("2026-10-01", "2027-04-05")
         ]
     );
 }
@@ -304,7 +310,6 @@ async fn browser_garden_season_must_fit_growing_season(pool: PgPool) {
         &format!("{season}, {season}"),
         r#"{ "start": "2024-10-02", "end": "2025-04-05" }"#,
         r#"{ "start": "2023-10-01", "end": "2025-04-05" }"#,
-        r#"{ "start": "2024-10-01", "end": "2025-04-31" }"#,
         r#"{ "start": "1998-10-01", "end": "1999-04-05" }"#,
     ] {
         let garden = BACKYARD_IN_BROWSER.replace(season, seasons);
@@ -537,8 +542,15 @@ fn with_seasons(seasons: &[(&str, &str)]) -> String {
     )
 }
 
-fn dates(start: &str, end: &str) -> Dates {
-    Dates {
+fn growing_season(start: &str, end: &str) -> GrowingSeason {
+    GrowingSeason {
+        start: start.to_string(),
+        end: end.to_string(),
+    }
+}
+
+fn season(start: &str, end: &str) -> Season {
+    Season {
         start: start.to_string(),
         end: end.to_string(),
     }

@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use axum::{
     Json,
     body::to_bytes,
@@ -12,22 +14,22 @@ use crate::browser::{send_at, server_clock};
 
 const LONGEST_NAME: usize = 80;
 const TODAY: &str = "2026-12-27";
-const SUMMER: Dates = Dates::new("05-15", "10-01");
-const WINTER: Dates = Dates::new("10-01", "04-15");
+const SUMMER: GrowingSeason = GrowingSeason::new("05-15", "10-01");
+const WINTER: GrowingSeason = GrowingSeason::new("10-01", "04-15");
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct NewGarden<'a> {
     name: &'a str,
-    growing_season: Dates,
+    growing_season: GrowingSeason,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Garden {
     name: String,
-    growing_season: SavedDates,
-    seasons: [SavedDates; 1],
+    growing_season: GrowingSeason,
+    seasons: [Season; 1],
 }
 
 #[derive(Deserialize)]
@@ -35,22 +37,34 @@ struct Refusal {
     problem: String,
 }
 
-#[derive(Clone, Copy, Serialize)]
-struct Dates {
-    start: &'static str,
-    end: &'static str,
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+struct GrowingSeason {
+    start: Cow<'static, str>,
+    end: Cow<'static, str>,
 }
 
-impl Dates {
+impl GrowingSeason {
     const fn new(start: &'static str, end: &'static str) -> Self {
-        Self { start, end }
+        Self {
+            start: Cow::Borrowed(start),
+            end: Cow::Borrowed(end),
+        }
     }
 }
 
-#[derive(Debug, Deserialize)]
-struct SavedDates {
-    start: String,
-    end: String,
+#[derive(Debug, Deserialize, PartialEq)]
+struct Season {
+    start: Cow<'static, str>,
+    end: Cow<'static, str>,
+}
+
+impl Season {
+    const fn new(start: &'static str, end: &'static str) -> Self {
+        Self {
+            start: Cow::Borrowed(start),
+            end: Cow::Borrowed(end),
+        }
+    }
 }
 
 #[tokio::test]
@@ -58,8 +72,8 @@ async fn garden_comes_back_with_its_first_season() {
     let garden = created(create_garden("Backyard", SUMMER, TODAY).await).await;
 
     assert_eq!(garden.name, "Backyard");
-    assert_dates(&garden.growing_season, "05-15", "10-01");
-    assert_dates(&garden.seasons[0], "2027-05-15", "2027-10-01");
+    assert_eq!(garden.growing_season, SUMMER);
+    assert_eq!(garden.seasons, [Season::new("2027-05-15", "2027-10-01")]);
 }
 
 #[tokio::test]
@@ -156,17 +170,17 @@ async fn garden_name_refuses_control_characters() {
 #[tokio::test]
 async fn growing_season_dates_must_exist_every_year() {
     for date in ["02-29", "04-31", "13-01", "05-00", ""] {
-        let bad_start = create_garden("Backyard", Dates::new(date, "10-01"), TODAY).await;
+        let bad_start = create_garden("Backyard", GrowingSeason::new(date, "10-01"), TODAY).await;
         assert_refused(bad_start, "start-not-allowed").await;
 
-        let bad_end = create_garden("Backyard", Dates::new("01-15", date), TODAY).await;
+        let bad_end = create_garden("Backyard", GrowingSeason::new("01-15", date), TODAY).await;
         assert_refused(bad_end, "end-not-allowed").await;
     }
 }
 
 #[tokio::test]
 async fn growing_season_cannot_start_and_end_on_same_day() {
-    let response = create_garden("Backyard", Dates::new("05-15", "05-15"), TODAY).await;
+    let response = create_garden("Backyard", GrowingSeason::new("05-15", "05-15"), TODAY).await;
 
     assert_refused(response, "dates-are-the-same").await;
 }
@@ -179,7 +193,7 @@ async fn request_over_4_kb_is_refused() {
     assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
 }
 
-async fn create_garden(name: &str, growing_season: Dates, today: &str) -> Response {
+async fn create_garden(name: &str, growing_season: GrowingSeason, today: &str) -> Response {
     create_garden_from(None, server_clock(today), name, growing_season).await
 }
 
@@ -187,7 +201,7 @@ async fn create_garden_from(
     minutes_from_utc: Option<&'static str>,
     clock: Clock,
     name: &str,
-    growing_season: Dates,
+    growing_season: GrowingSeason,
 ) -> Response {
     let unreachable_database = PgPool::connect_lazy("postgres://localhost:1/unused").unwrap();
     let garden = Json(NewGarden {
@@ -218,10 +232,14 @@ async fn created(response: Response) -> Garden {
     Json::from_bytes(&body).unwrap().0
 }
 
-async fn assert_first_season(growing_season: Dates, today: &str, (start, end): (&str, &str)) {
+async fn assert_first_season(
+    growing_season: GrowingSeason,
+    today: &str,
+    (start, end): (&'static str, &'static str),
+) {
     let garden = created(create_garden("Backyard", growing_season, today).await).await;
 
-    assert_dates(&garden.seasons[0], start, end);
+    assert_eq!(garden.seasons, [Season::new(start, end)]);
 }
 
 async fn assert_refused(response: Response, problem: &str) {
@@ -230,9 +248,4 @@ async fn assert_refused(response: Response, problem: &str) {
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
     let refusal: Refusal = Json::from_bytes(&body).unwrap().0;
     assert_eq!(refusal.problem, problem);
-}
-
-#[track_caller]
-fn assert_dates(dates: &SavedDates, start: &str, end: &str) {
-    assert_eq!((dates.start.as_str(), dates.end.as_str()), (start, end));
 }

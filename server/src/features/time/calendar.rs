@@ -3,13 +3,14 @@ use std::{
     fmt::{self, Display, Formatter},
 };
 
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 
 const LONGEST_MONTHS: [u32; 12] = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const LEAP_DAY: MonthDay = MonthDay { month: 2, day: 29 };
 const FIRST_OF_JANUARY: MonthDay = MonthDay { month: 1, day: 1 };
 
-#[derive(Clone, Copy, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Deserialize, PartialEq, PartialOrd)]
+#[serde(try_from = "String")]
 pub struct Date {
     pub year: u32,
     pub month_day: MonthDay,

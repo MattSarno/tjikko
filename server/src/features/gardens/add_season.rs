@@ -7,7 +7,7 @@ use sqlx::{PgConnection, PgPool};
 use super::{
     garden_error::GardenError,
     get_seasons::{GardenSeasons, load_growing_season},
-    growing_season::{Dates, Season},
+    growing_season::Season,
     load_gardens::load_seasons,
     season_error::SeasonError,
     season_limit::can_add_season,
@@ -19,7 +19,7 @@ pub async fn add_season(
     State(pool): State<PgPool>,
     Path(garden_id): Path<i64>,
     Today(today): Today,
-    Json(sent): Json<Dates>,
+    Json(season): Json<Season>,
 ) -> Result<Json<GardenSeasons>, SeasonError> {
     let mut transaction = pool.begin().await?;
     wait_for_other_seasons(&mut transaction, user.id, garden_id).await?;
@@ -27,7 +27,7 @@ pub async fn add_season(
     let growing_season = load_growing_season(&mut transaction, user.id, garden_id).await?;
     let seasons = load_seasons(&mut transaction, garden_id).await?;
 
-    let season = growing_season.check_season(&sent)?;
+    growing_season.check_season(&season)?;
     if seasons.contains(&season) {
         return Ok(Json(GardenSeasons::new(&growing_season, seasons, today)));
     }
