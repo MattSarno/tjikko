@@ -1,0 +1,42 @@
+use axum::Json;
+use serde::Deserialize;
+
+use super::{
+    garden_error::GardenError, get_seasons::GardenSeasons, growing_season::GrowingSeason,
+    season_limit::can_add_season, seasons::Season,
+};
+use crate::features::time::Today;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeasonToAdd {
+    growing_season: GrowingSeason,
+    seasons: Vec<Season>,
+    season_to_add: Season,
+}
+
+pub async fn add_season_browser(
+    Today(today): Today,
+    Json(garden): Json<SeasonToAdd>,
+) -> Result<Json<GardenSeasons>, GardenError> {
+    let SeasonToAdd {
+        growing_season,
+        mut seasons,
+        season_to_add,
+    } = garden;
+    growing_season.check_dates()?;
+    growing_season.check_seasons(&seasons)?;
+    growing_season.check_season(&season_to_add)?;
+
+    if seasons.contains(&season_to_add) {
+        return Ok(Json(GardenSeasons::new(&growing_season, seasons, today)));
+    }
+    if !can_add_season(&season_to_add, &growing_season, &seasons, today) {
+        return Err(GardenError::TooFarAhead);
+    }
+
+    seasons.push(season_to_add);
+    seasons.sort_by_key(|season| season.ends_on.year);
+
+    Ok(Json(GardenSeasons::new(&growing_season, seasons, today)))
+}
