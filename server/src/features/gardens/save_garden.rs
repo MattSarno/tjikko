@@ -4,8 +4,7 @@ use sqlx::PgPool;
 
 use super::{
     add_to_account::add_to_account, garden::Garden, garden_error::GardenError,
-    garden_name::check_name, growing_season::GrowingSeason, season_limit::can_add_season,
-    seasons::Season,
+    growing_season::GrowingSeason, season_limit::can_add_season, seasons::Season,
 };
 use crate::features::{
     accounts::CurrentUser,
@@ -35,7 +34,7 @@ pub async fn save_garden(
 }
 
 fn check_garden(sent: GardenToSave, today: Date) -> Result<Garden, GardenError> {
-    let name = check_name(&sent.name)?;
+    let name = Garden::check_name(&sent.name)?;
     let growing_season = sent.growing_season;
     growing_season.check_dates()?;
 
