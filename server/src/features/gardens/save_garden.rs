@@ -8,11 +8,10 @@ use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
 
 use super::{
-    garden::Garden,
+    garden::{Garden, can_add_season},
     garden_error::GardenError,
     growing_season::GrowingSeason,
     load_gardens::load_gardens,
-    season_limit::can_add_season,
     seasons::{Season, save_season},
 };
 use crate::features::{

@@ -6,10 +6,10 @@ use serde::Serialize;
 use sqlx::{PgConnection, PgPool};
 
 use super::{
+    garden::{can_add_season, next_season},
     garden_error::GardenError,
     growing_season::GrowingSeason,
     season_error::SeasonError,
-    season_limit::can_add_season,
     seasons::{Season, load_seasons},
 };
 use crate::features::{
@@ -25,7 +25,7 @@ pub struct GardenSeasons {
 
 impl GardenSeasons {
     pub fn new(growing_season: &GrowingSeason, seasons: Vec<Season>, today: Date) -> Self {
-        let next = growing_season.next_season(&seasons, today);
+        let next = next_season(growing_season, &seasons, today);
         let next = can_add_season(&next, growing_season, &seasons, today).then_some(next);
 
         Self { seasons, next }

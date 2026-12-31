@@ -46,18 +46,6 @@ impl GrowingSeason {
         Ok(())
     }
 
-    pub fn next_season(&self, saved_seasons: &[Season], today: Date) -> Season {
-        let not_over_yet = self.season_for(today);
-
-        match saved_seasons.last() {
-            Some(latest) if saved_seasons.contains(&not_over_yet) => self.season_for(Date {
-                year: latest.ends_on.year + 1,
-                month_day: self.end,
-            }),
-            _ => not_over_yet,
-        }
-    }
-
     pub fn season_for(&self, today: Date) -> Season {
         let ended_this_year = today.month_day > self.end;
         let end_year = if ended_this_year {

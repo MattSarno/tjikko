@@ -1,8 +1,10 @@
 use serde::Serialize;
 
 use super::{garden_error::GardenError, growing_season::GrowingSeason, seasons::Season};
+use crate::features::time::Date;
 
 const LONGEST_NAME: usize = 80;
+const SEASONS_AHEAD: usize = 1;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,4 +38,38 @@ impl Garden {
             && self.growing_season == other.growing_season
             && self.seasons == other.seasons
     }
+}
+
+pub fn next_season(
+    growing_season: &GrowingSeason,
+    saved_seasons: &[Season],
+    today: Date,
+) -> Season {
+    let not_over_yet = growing_season.season_for(today);
+
+    match saved_seasons.last() {
+        Some(latest) if saved_seasons.contains(&not_over_yet) => growing_season.season_for(Date {
+            year: latest.ends_on.year + 1,
+            month_day: growing_season.end,
+        }),
+        _ => not_over_yet,
+    }
+}
+
+pub fn can_add_season(
+    season: &Season,
+    growing_season: &GrowingSeason,
+    saved_seasons: &[Season],
+    today: Date,
+) -> bool {
+    let has_begun = season.starts_on <= today;
+    let is_next = *season == next_season(growing_season, saved_seasons, today);
+    let mut seasons_ahead = 0;
+    for saved in saved_seasons {
+        if saved.starts_on > today {
+            seasons_ahead += 1;
+        }
+    }
+
+    has_begun || (is_next && seasons_ahead < SEASONS_AHEAD)
 }

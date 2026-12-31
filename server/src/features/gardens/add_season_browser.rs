@@ -2,8 +2,8 @@ use axum::Json;
 use serde::Deserialize;
 
 use super::{
-    garden_error::GardenError, get_seasons::GardenSeasons, growing_season::GrowingSeason,
-    season_limit::can_add_season, seasons::Season,
+    garden::can_add_season, garden_error::GardenError, get_seasons::GardenSeasons,
+    growing_season::GrowingSeason, seasons::Season,
 };
 use crate::features::time::{MonthDay, Today};
 
