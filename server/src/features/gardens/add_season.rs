@@ -10,7 +10,7 @@ use super::{
     load_gardens::load_seasons,
     season_error::SeasonError,
     season_limit::can_add_season,
-    seasons::Season,
+    seasons::{Season, save_season},
 };
 use crate::features::{accounts::CurrentUser, time::Today};
 
@@ -40,24 +40,6 @@ pub async fn add_season(
     transaction.commit().await?;
 
     Ok(Json(GardenSeasons::new(&growing_season, seasons, today)))
-}
-
-pub async fn save_season(
-    database: &mut PgConnection,
-    garden_id: i64,
-    season: &Season,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "INSERT INTO seasons (garden_id, starts_on, ends_on)
-         VALUES ($1, $2::text::date, $3::text::date)",
-    )
-    .bind(garden_id)
-    .bind(season.starts_on.to_string())
-    .bind(season.ends_on.to_string())
-    .execute(database)
-    .await?;
-
-    Ok(())
 }
 
 async fn wait_for_other_seasons(

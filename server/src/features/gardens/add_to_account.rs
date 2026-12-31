@@ -5,8 +5,8 @@ use axum::{
 use sqlx::{PgConnection, PgPool};
 
 use super::{
-    add_season::save_season, garden::Garden, garden_error::GardenError,
-    garden_limit::can_add_another_garden, load_gardens::load_gardens,
+    garden::Garden, garden_error::GardenError, garden_limit::can_add_another_garden,
+    load_gardens::load_gardens, seasons::save_season,
 };
 
 pub enum SaveError {
