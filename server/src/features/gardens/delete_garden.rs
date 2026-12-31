@@ -4,6 +4,7 @@ use axum::{
 };
 use sqlx::PgPool;
 
+use super::seasons::delete_seasons;
 use crate::features::accounts::CurrentUser;
 
 pub async fn delete_garden(
@@ -23,15 +24,7 @@ pub async fn delete_garden(
 async fn erase(pool: &PgPool, user_id: i64, garden_id: i64) -> Result<(), sqlx::Error> {
     let mut transaction = pool.begin().await?;
 
-    sqlx::query(
-        "DELETE FROM seasons
-         USING gardens
-         WHERE seasons.garden_id = gardens.id AND gardens.id = $1 AND gardens.user_id = $2",
-    )
-    .bind(garden_id)
-    .bind(user_id)
-    .execute(&mut *transaction)
-    .await?;
+    delete_seasons(&mut transaction, user_id, garden_id).await?;
 
     sqlx::query("DELETE FROM gardens WHERE id = $1 AND user_id = $2")
         .bind(garden_id)
