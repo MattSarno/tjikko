@@ -1,9 +1,7 @@
 use sqlx::PgConnection;
 
-use super::{
-    garden::Garden,
-    growing_season::{GrowingSeason, Season},
-};
+use super::{garden::Garden, growing_season::GrowingSeason};
+use crate::features::seasons::Season;
 
 #[derive(sqlx::FromRow)]
 struct SavedGarden {

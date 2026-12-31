@@ -7,11 +7,12 @@ use super::{
     garden::Garden,
     garden_error::GardenError,
     garden_name::check_name,
-    growing_season::{GrowingSeason, Season, SentGrowingSeason},
+    growing_season::{GrowingSeason, SentGrowingSeason},
     season_limit::can_add_season,
 };
 use crate::features::{
     accounts::CurrentUser,
+    seasons::Season,
     time::{Date, Today},
 };
 

@@ -3,7 +3,10 @@ use std::ops::RangeInclusive;
 use serde::{Deserialize, Serialize};
 
 use super::garden_error::GardenError;
-use crate::features::time::{Date, MonthDay};
+use crate::features::{
+    seasons::Season,
+    time::{Date, MonthDay},
+};
 
 const YEARS_ALLOWED: RangeInclusive<u32> = 2000..=9998;
 
@@ -87,14 +90,6 @@ impl GrowingSeason {
             },
         }
     }
-}
-
-#[derive(Deserialize, PartialEq, Serialize, sqlx::FromRow)]
-pub struct Season {
-    #[sqlx(rename = "starts_on", try_from = "String")]
-    pub start: Date,
-    #[sqlx(rename = "ends_on", try_from = "String")]
-    pub end: Date,
 }
 
 #[derive(Deserialize)]

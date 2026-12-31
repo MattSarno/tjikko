@@ -6,14 +6,12 @@ use serde::Serialize;
 use sqlx::{PgConnection, PgPool};
 
 use super::{
-    garden_error::GardenError,
-    growing_season::{GrowingSeason, Season},
-    load_gardens::load_seasons,
-    season_error::SeasonError,
-    season_limit::can_add_season,
+    garden_error::GardenError, growing_season::GrowingSeason, load_gardens::load_seasons,
+    season_error::SeasonError, season_limit::can_add_season,
 };
 use crate::features::{
     accounts::CurrentUser,
+    seasons::Season,
     time::{Date, Today},
 };
 

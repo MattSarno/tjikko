@@ -7,12 +7,11 @@ use sqlx::{PgConnection, PgPool};
 use super::{
     garden_error::GardenError,
     get_seasons::{GardenSeasons, load_growing_season},
-    growing_season::Season,
     load_gardens::load_seasons,
     season_error::SeasonError,
     season_limit::can_add_season,
 };
-use crate::features::{accounts::CurrentUser, time::Today};
+use crate::features::{accounts::CurrentUser, seasons::Season, time::Today};
 
 pub async fn add_season(
     CurrentUser(user): CurrentUser,
