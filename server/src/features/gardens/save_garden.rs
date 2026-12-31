@@ -8,7 +8,7 @@ use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
 
 use super::{
-    garden::{Garden, can_add_season},
+    garden::{Garden, GardenName, can_add_season},
     garden_error::GardenError,
     growing_season::GrowingSeason,
     load_gardens::load_gardens,
@@ -73,7 +73,7 @@ pub async fn save_garden(
 }
 
 fn check_garden(request: SaveGardenRequest, today: Date) -> Result<Garden, GardenError> {
-    let name = Garden::check_name(&request.name)?;
+    let name = GardenName::new(&request.name)?;
     let GrowingSeasonRequest { start, end } = request.growing_season;
     let growing_season = GrowingSeason::new(start, end)?;
 

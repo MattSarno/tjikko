@@ -11,13 +11,25 @@ const SEASONS_AHEAD: usize = 1;
 pub struct Garden {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<i64>,
-    pub name: String,
+    pub name: GardenName,
     pub growing_season: GrowingSeason,
     pub seasons: Vec<Season>,
 }
 
 impl Garden {
-    pub fn check_name(name: &str) -> Result<String, GardenError> {
+    pub fn is_same_as(&self, other: &Self) -> bool {
+        self.name == other.name
+            && self.growing_season == other.growing_season
+            && self.seasons == other.seasons
+    }
+}
+
+#[derive(PartialEq, Serialize, sqlx::Type)]
+#[sqlx(transparent)]
+pub struct GardenName(String);
+
+impl GardenName {
+    pub fn new(name: &str) -> Result<Self, GardenError> {
         if name.chars().count() > LONGEST_NAME {
             return Err(GardenError::NameTooLong);
         }
@@ -30,13 +42,7 @@ impl Garden {
             return Err(GardenError::NameHasControlCharacters);
         }
 
-        Ok(name.to_string())
-    }
-
-    pub fn is_same_as(&self, other: &Self) -> bool {
-        self.name == other.name
-            && self.growing_season == other.growing_season
-            && self.seasons == other.seasons
+        Ok(Self(name.to_string()))
     }
 }
 

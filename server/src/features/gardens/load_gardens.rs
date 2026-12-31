@@ -1,11 +1,15 @@
 use sqlx::PgConnection;
 
-use super::{garden::Garden, growing_season::GrowingSeason, seasons::load_seasons};
+use super::{
+    garden::{Garden, GardenName},
+    growing_season::GrowingSeason,
+    seasons::load_seasons,
+};
 
 #[derive(sqlx::FromRow)]
 struct SavedGarden {
     id: i64,
-    name: String,
+    name: GardenName,
     #[sqlx(flatten)]
     growing_season: GrowingSeason,
 }
