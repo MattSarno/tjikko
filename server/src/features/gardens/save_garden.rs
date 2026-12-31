@@ -10,7 +10,6 @@ use sqlx::{PgConnection, PgPool};
 use super::{
     garden::Garden,
     garden_error::GardenError,
-    garden_limit::can_add_another_garden,
     growing_season::GrowingSeason,
     load_gardens::load_gardens,
     season_limit::can_add_season,
@@ -20,6 +19,8 @@ use crate::features::{
     accounts::CurrentUser,
     time::{Date, Today},
 };
+
+const GARDENS_PER_ACCOUNT: usize = 1;
 
 enum SaveError {
     AccountFull,
@@ -107,7 +108,7 @@ async fn add_to_account(pool: &PgPool, user_id: i64, garden: Garden) -> Result<G
         }
     }
 
-    if !can_add_another_garden(&saved_gardens) {
+    if saved_gardens.len() >= GARDENS_PER_ACCOUNT {
         return Err(SaveError::AccountFull);
     }
 

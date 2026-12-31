@@ -3,7 +3,6 @@ mod browser_seasons;
 mod delete_garden;
 mod garden;
 mod garden_error;
-mod garden_limit;
 mod get_gardens;
 mod get_seasons;
 mod growing_season;
