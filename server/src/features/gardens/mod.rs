@@ -14,6 +14,7 @@ mod routes;
 mod save_garden;
 mod season_error;
 mod season_limit;
+mod seasons;
 
 use add_season::add_season;
 use browser_seasons::browser_seasons;

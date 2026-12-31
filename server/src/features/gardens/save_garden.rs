@@ -9,10 +9,10 @@ use super::{
     garden_name::check_name,
     growing_season::{GrowingSeason, SentGrowingSeason},
     season_limit::can_add_season,
+    seasons::Season,
 };
 use crate::features::{
     accounts::CurrentUser,
-    seasons::Season,
     time::{Date, Today},
 };
 

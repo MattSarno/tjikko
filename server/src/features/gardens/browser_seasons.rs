@@ -6,8 +6,9 @@ use super::{
     get_seasons::GardenSeasons,
     growing_season::{GrowingSeason, SentGrowingSeason},
     season_limit::can_add_season,
+    seasons::Season,
 };
-use crate::features::{seasons::Season, time::Today};
+use crate::features::time::Today;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

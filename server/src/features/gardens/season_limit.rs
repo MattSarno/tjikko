@@ -1,5 +1,5 @@
-use super::growing_season::GrowingSeason;
-use crate::features::{seasons::Season, time::Date};
+use super::{growing_season::GrowingSeason, seasons::Season};
+use crate::features::time::Date;
 
 const SEASONS_AHEAD: usize = 1;
 

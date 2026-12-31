@@ -2,11 +2,8 @@ use std::ops::RangeInclusive;
 
 use serde::{Deserialize, Serialize};
 
-use super::garden_error::GardenError;
-use crate::features::{
-    seasons::Season,
-    time::{Date, MonthDay},
-};
+use super::{garden_error::GardenError, seasons::Season};
+use crate::features::time::{Date, MonthDay};
 
 const YEARS_ALLOWED: RangeInclusive<u32> = 2000..=9998;
 

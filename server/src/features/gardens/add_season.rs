@@ -10,8 +10,9 @@ use super::{
     load_gardens::load_seasons,
     season_error::SeasonError,
     season_limit::can_add_season,
+    seasons::Season,
 };
-use crate::features::{accounts::CurrentUser, seasons::Season, time::Today};
+use crate::features::{accounts::CurrentUser, time::Today};
 
 pub async fn add_season(
     CurrentUser(user): CurrentUser,

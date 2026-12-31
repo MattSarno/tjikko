@@ -1,7 +1,6 @@
 use serde::Serialize;
 
-use super::growing_season::GrowingSeason;
-use crate::features::seasons::Season;
+use super::{growing_season::GrowingSeason, seasons::Season};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
