@@ -1,15 +1,48 @@
-use axum::{Json, extract::State, response};
+use axum::{
+    Json,
+    extract::State,
+    http::StatusCode,
+    response::{self, IntoResponse, Response},
+};
 use serde::Deserialize;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use super::{
-    add_to_account::add_to_account, garden::Garden, garden_error::GardenError,
-    growing_season::GrowingSeason, season_limit::can_add_season, seasons::Season,
+    garden::Garden,
+    garden_error::GardenError,
+    garden_limit::can_add_another_garden,
+    growing_season::GrowingSeason,
+    load_gardens::load_gardens,
+    season_limit::can_add_season,
+    seasons::{Season, save_season},
 };
 use crate::features::{
     accounts::CurrentUser,
     time::{Date, Today},
 };
+
+enum SaveError {
+    AccountFull,
+    Database(sqlx::Error),
+}
+
+impl From<sqlx::Error> for SaveError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+impl IntoResponse for SaveError {
+    fn into_response(self) -> Response {
+        match self {
+            Self::AccountFull => GardenError::AccountFull.into_response(),
+            Self::Database(error) => {
+                eprintln!("Could not save a garden.\n{error}");
+                StatusCode::INTERNAL_SERVER_ERROR.into_response()
+            }
+        }
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,4 +91,58 @@ fn check_garden(sent: GardenToSave, today: Date) -> Result<Garden, GardenError> 
         growing_season,
         seasons,
     })
+}
+
+async fn add_to_account(pool: &PgPool, user_id: i64, garden: Garden) -> Result<Garden, SaveError> {
+    let mut transaction = pool.begin().await?;
+    wait_for_other_saves(&mut transaction, user_id).await?;
+
+    let saved_gardens = load_gardens(&mut transaction, user_id).await?;
+    for saved in &saved_gardens {
+        if saved.is_same_as(&garden) {
+            return Ok(Garden {
+                id: saved.id,
+                ..garden
+            });
+        }
+    }
+
+    if !can_add_another_garden(&saved_gardens) {
+        return Err(SaveError::AccountFull);
+    }
+
+    let garden_id: i64 = sqlx::query_scalar(
+        "INSERT INTO gardens (user_id, name, growing_season_start, growing_season_end)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id",
+    )
+    .bind(user_id)
+    .bind(&garden.name)
+    .bind(garden.growing_season.start.to_string())
+    .bind(garden.growing_season.end.to_string())
+    .fetch_one(&mut *transaction)
+    .await?;
+
+    for season in &garden.seasons {
+        save_season(&mut transaction, garden_id, season).await?;
+    }
+
+    transaction.commit().await?;
+
+    Ok(Garden {
+        id: Some(garden_id),
+        ..garden
+    })
+}
+
+async fn wait_for_other_saves(
+    database: &mut PgConnection,
+    user_id: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT id FROM users WHERE id = $1 FOR UPDATE")
+        .bind(user_id)
+        .execute(database)
+        .await?;
+
+    Ok(())
 }

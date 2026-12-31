@@ -1,5 +1,4 @@
 mod add_season;
-mod add_to_account;
 mod browser_seasons;
 mod delete_garden;
 mod garden;
