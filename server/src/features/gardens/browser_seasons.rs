@@ -2,18 +2,15 @@ use axum::Json;
 use serde::Deserialize;
 
 use super::{
-    garden_error::GardenError,
-    get_seasons::GardenSeasons,
-    growing_season::{GrowingSeason, SentGrowingSeason},
-    season_limit::can_add_season,
-    seasons::Season,
+    garden_error::GardenError, get_seasons::GardenSeasons, growing_season::GrowingSeason,
+    season_limit::can_add_season, seasons::Season,
 };
 use crate::features::time::Today;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserGarden {
-    growing_season: SentGrowingSeason,
+    growing_season: GrowingSeason,
     seasons: Vec<Season>,
     season_to_add: Option<Season>,
 }
@@ -22,7 +19,9 @@ pub async fn browser_seasons(
     Today(today): Today,
     Json(sent): Json<BrowserGarden>,
 ) -> Result<Json<GardenSeasons>, GardenError> {
-    let growing_season = GrowingSeason::parse(&sent.growing_season)?;
+    let growing_season = sent.growing_season;
+    growing_season.check_dates()?;
+
     let mut seasons = sent.seasons;
     growing_season.check_seasons(&seasons)?;
 

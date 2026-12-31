@@ -11,8 +11,6 @@ pub enum GardenError {
     NameMissing,
     NameTooLong,
     NameHasControlCharacters,
-    StartNotAllowed,
-    EndNotAllowed,
     DatesAreTheSame,
     SeasonNotAllowed,
     AccountFull,

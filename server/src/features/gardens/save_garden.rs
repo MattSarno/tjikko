@@ -3,12 +3,8 @@ use serde::Deserialize;
 use sqlx::PgPool;
 
 use super::{
-    add_to_account::add_to_account,
-    garden::Garden,
-    garden_error::GardenError,
-    garden_name::check_name,
-    growing_season::{GrowingSeason, SentGrowingSeason},
-    season_limit::can_add_season,
+    add_to_account::add_to_account, garden::Garden, garden_error::GardenError,
+    garden_name::check_name, growing_season::GrowingSeason, season_limit::can_add_season,
     seasons::Season,
 };
 use crate::features::{
@@ -20,7 +16,7 @@ use crate::features::{
 #[serde(rename_all = "camelCase")]
 pub struct GardenToSave {
     name: String,
-    growing_season: SentGrowingSeason,
+    growing_season: GrowingSeason,
     seasons: Option<Vec<Season>>,
 }
 
@@ -40,7 +36,9 @@ pub async fn save_garden(
 
 fn check_garden(sent: GardenToSave, today: Date) -> Result<Garden, GardenError> {
     let name = check_name(&sent.name)?;
-    let growing_season = GrowingSeason::parse(&sent.growing_season)?;
+    let growing_season = sent.growing_season;
+    growing_season.check_dates()?;
+
     let seasons = match sent.seasons {
         None => vec![growing_season.season_for(today)],
         Some(seasons) => {

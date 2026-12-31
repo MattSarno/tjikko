@@ -100,14 +100,15 @@ impl Serialize for Date {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Deserialize, PartialEq, PartialOrd)]
+#[serde(try_from = "String")]
 pub struct MonthDay {
     month: u32,
     day: u32,
 }
 
 impl MonthDay {
-    pub fn parse_yearly(text: &str) -> Option<Self> {
+    fn parse_yearly(text: &str) -> Option<Self> {
         Self::parse(text).filter(|month_day| *month_day != LEAP_DAY)
     }
 
@@ -129,7 +130,7 @@ impl TryFrom<String> for MonthDay {
     type Error = UnreadableDate;
 
     fn try_from(text: String) -> Result<Self, UnreadableDate> {
-        Self::parse(&text).ok_or(UnreadableDate(text))
+        Self::parse_yearly(&text).ok_or(UnreadableDate(text))
     }
 }
 

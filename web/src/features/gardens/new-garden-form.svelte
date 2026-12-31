@@ -22,8 +22,6 @@
     "name-missing": "Give your garden a name.",
     "name-too-long": `Keep the name to ${LONGEST_NAME} characters.`,
     "name-has-control-characters": "The name has characters we can't use. Try typing it again.",
-    "start-not-allowed": "Pick a different day for your season to start.",
-    "end-not-allowed": "Pick a different day for your season to end.",
     "dates-are-the-same": "Your season can't start and end on the same day.",
   };
 

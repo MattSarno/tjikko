@@ -9,8 +9,6 @@ const GARDEN_PROBLEMS = [
   "name-missing",
   "name-too-long",
   "name-has-control-characters",
-  "start-not-allowed",
-  "end-not-allowed",
   "dates-are-the-same",
 ] as const;
 

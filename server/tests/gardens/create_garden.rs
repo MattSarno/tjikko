@@ -172,10 +172,10 @@ async fn garden_name_refuses_control_characters() {
 async fn growing_season_dates_must_exist_every_year() {
     for date in ["02-29", "04-31", "13-01", "05-00", ""] {
         let bad_start = create_garden("Backyard", GrowingSeason::new(date, "10-01"), TODAY).await;
-        assert_refused(bad_start, "start-not-allowed").await;
+        assert_eq!(bad_start.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
         let bad_end = create_garden("Backyard", GrowingSeason::new("01-15", date), TODAY).await;
-        assert_refused(bad_end, "end-not-allowed").await;
+        assert_eq!(bad_end.status(), StatusCode::UNPROCESSABLE_ENTITY);
     }
 }
 
