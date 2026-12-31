@@ -9,7 +9,6 @@ use super::{
     garden::{can_add_season, next_season},
     garden_error::GardenError,
     growing_season::GrowingSeason,
-    season_error::SeasonError,
     seasons::{Season, load_seasons},
 };
 use crate::features::{
@@ -37,7 +36,7 @@ pub async fn get_seasons(
     State(pool): State<PgPool>,
     Path(garden_id): Path<i64>,
     Today(today): Today,
-) -> Result<Json<GardenSeasons>, SeasonError> {
+) -> Result<Json<GardenSeasons>, GardenError> {
     let mut database = pool.acquire().await?;
     let growing_season = load_growing_season(&mut database, user.id, garden_id).await?;
     let seasons = load_seasons(&mut database, garden_id).await?;
@@ -49,7 +48,7 @@ pub async fn load_growing_season(
     database: &mut PgConnection,
     user_id: i64,
     garden_id: i64,
-) -> Result<GrowingSeason, SeasonError> {
+) -> Result<GrowingSeason, GardenError> {
     let growing_season = sqlx::query_as(
         "SELECT growing_season_start, growing_season_end
          FROM gardens

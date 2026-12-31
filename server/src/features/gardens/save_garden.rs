@@ -1,9 +1,4 @@
-use axum::{
-    Json,
-    extract::State,
-    http::StatusCode,
-    response::{self, IntoResponse, Response},
-};
+use axum::{Json, extract::State};
 use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
 
@@ -20,29 +15,6 @@ use crate::features::{
 };
 
 const GARDENS_PER_ACCOUNT: usize = 1;
-
-enum SaveError {
-    AccountFull,
-    Database(sqlx::Error),
-}
-
-impl From<sqlx::Error> for SaveError {
-    fn from(error: sqlx::Error) -> Self {
-        Self::Database(error)
-    }
-}
-
-impl IntoResponse for SaveError {
-    fn into_response(self) -> Response {
-        match self {
-            Self::AccountFull => GardenError::AccountFull.into_response(),
-            Self::Database(error) => {
-                eprintln!("Could not save a garden.\n{error}");
-                StatusCode::INTERNAL_SERVER_ERROR.into_response()
-            }
-        }
-    }
-}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -63,7 +35,7 @@ pub async fn save_garden(
     State(pool): State<PgPool>,
     Today(today): Today,
     Json(request): Json<SaveGardenRequest>,
-) -> response::Result<Json<Garden>> {
+) -> Result<Json<Garden>, GardenError> {
     let garden = check_garden(request, today)?;
 
     match user {
@@ -99,7 +71,11 @@ fn check_garden(request: SaveGardenRequest, today: Date) -> Result<Garden, Garde
     })
 }
 
-async fn add_to_account(pool: &PgPool, user_id: i64, garden: Garden) -> Result<Garden, SaveError> {
+async fn add_to_account(
+    pool: &PgPool,
+    user_id: i64,
+    garden: Garden,
+) -> Result<Garden, GardenError> {
     let mut transaction = pool.begin().await?;
     wait_for_other_saves(&mut transaction, user_id).await?;
 
@@ -114,7 +90,7 @@ async fn add_to_account(pool: &PgPool, user_id: i64, garden: Garden) -> Result<G
     }
 
     if saved_gardens.len() >= GARDENS_PER_ACCOUNT {
-        return Err(SaveError::AccountFull);
+        return Err(GardenError::AccountFull);
     }
 
     let garden_id: i64 = sqlx::query_scalar(
