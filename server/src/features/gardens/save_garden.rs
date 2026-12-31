@@ -17,7 +17,7 @@ use super::{
 };
 use crate::features::{
     accounts::CurrentUser,
-    time::{Date, Today},
+    time::{Date, MonthDay, Today},
 };
 
 const GARDENS_PER_ACCOUNT: usize = 1;
@@ -49,8 +49,14 @@ impl IntoResponse for SaveError {
 #[serde(rename_all = "camelCase")]
 pub struct GardenToSave {
     name: String,
-    growing_season: GrowingSeason,
+    growing_season: GrowingSeasonRequest,
     seasons: Option<Vec<Season>>,
+}
+
+#[derive(Deserialize)]
+struct GrowingSeasonRequest {
+    start: MonthDay,
+    end: MonthDay,
 }
 
 pub async fn save_garden(
@@ -69,8 +75,8 @@ pub async fn save_garden(
 
 fn check_garden(sent: GardenToSave, today: Date) -> Result<Garden, GardenError> {
     let name = Garden::check_name(&sent.name)?;
-    let growing_season = sent.growing_season;
-    growing_season.check_dates()?;
+    let GrowingSeasonRequest { start, end } = sent.growing_season;
+    let growing_season = GrowingSeason::new(start, end)?;
 
     let seasons = match sent.seasons {
         None => vec![growing_season.season_for(today)],

@@ -5,14 +5,20 @@ use super::{
     garden_error::GardenError, get_seasons::GardenSeasons, growing_season::GrowingSeason,
     season_limit::can_add_season, seasons::Season,
 };
-use crate::features::time::Today;
+use crate::features::time::{MonthDay, Today};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SeasonToAdd {
-    growing_season: GrowingSeason,
+    growing_season: GrowingSeasonRequest,
     seasons: Vec<Season>,
     season_to_add: Season,
+}
+
+#[derive(Deserialize)]
+struct GrowingSeasonRequest {
+    start: MonthDay,
+    end: MonthDay,
 }
 
 pub async fn add_season_browser(
@@ -24,7 +30,7 @@ pub async fn add_season_browser(
         mut seasons,
         season_to_add,
     } = garden;
-    growing_season.check_dates()?;
+    let growing_season = GrowingSeason::new(growing_season.start, growing_season.end)?;
     growing_season.check_seasons(&seasons)?;
     growing_season.check_season(&season_to_add)?;
 

@@ -1,13 +1,13 @@
 use std::ops::RangeInclusive;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use super::{garden_error::GardenError, seasons::Season};
 use crate::features::time::{Date, MonthDay};
 
 const YEARS_ALLOWED: RangeInclusive<u32> = 2000..=9998;
 
-#[derive(Deserialize, PartialEq, Serialize, sqlx::FromRow)]
+#[derive(PartialEq, Serialize, sqlx::FromRow)]
 pub struct GrowingSeason {
     #[sqlx(rename = "growing_season_start", try_from = "String")]
     pub start: MonthDay,
@@ -16,12 +16,12 @@ pub struct GrowingSeason {
 }
 
 impl GrowingSeason {
-    pub fn check_dates(&self) -> Result<(), GardenError> {
-        if self.start == self.end {
+    pub fn new(start: MonthDay, end: MonthDay) -> Result<Self, GardenError> {
+        if start == end {
             return Err(GardenError::DatesAreTheSame);
         }
 
-        Ok(())
+        Ok(Self { start, end })
     }
 
     pub fn check_season(&self, season: &Season) -> Result<(), GardenError> {
