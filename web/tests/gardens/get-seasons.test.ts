@@ -6,7 +6,12 @@ const SEASONS = [
   { startsOn: "2026-05-15", endsOn: "2026-10-01" },
   { startsOn: "2027-05-15", endsOn: "2027-10-01" },
 ];
-const BROWSER_GARDEN = { name: "Backyard", growingSeason: GROWING_SEASON, seasons: SEASONS };
+const BROWSER_GARDEN = {
+  browserId: "backyard",
+  name: "Backyard",
+  growingSeason: GROWING_SEASON,
+  seasons: SEASONS,
+};
 const ACCOUNT_GARDEN = { id: 7, ...BROWSER_GARDEN };
 
 const ANSWER = { seasons: SEASONS, next: null, today: "2027-07-15" };

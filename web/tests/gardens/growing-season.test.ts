@@ -25,6 +25,7 @@ test("season dates are the same in every time zone", async () => {
 
 async function packetIn(zone: string) {
   const garden = {
+    browserId: "backyard",
     name: "Backyard",
     growingSeason: { start: "05-15", end: "10-01" },
     seasons: [{ startsOn: "2027-05-15", endsOn: "2027-10-01" }],

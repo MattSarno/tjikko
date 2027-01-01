@@ -6,8 +6,8 @@ const DATES = {
   growingSeason: { start: "05-15", end: "10-01" },
   seasons: [{ startsOn: "2027-05-15", endsOn: "2027-10-01" }],
 };
-const BACKYARD = { id: 1, name: "Backyard", ...DATES };
-const PATIO = { name: "Patio", ...DATES };
+const BACKYARD = { id: 1, browserId: "backyard", name: "Backyard", ...DATES };
+const PATIO = { browserId: "patio", name: "Patio", ...DATES };
 
 const LOADING = { status: "loading" } as const;
 const SIGNED_OUT = { status: "signed-out" } as const;

@@ -2,7 +2,11 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createGarden } from "../../src/features/gardens/create-garden";
 import { moveToAccount } from "../../src/features/gardens/move-to-account";
 
-const NEW_GARDEN = { name: "Backyard", growingSeason: { start: "05-15", end: "10-01" } };
+const NEW_GARDEN = {
+  browserId: "backyard",
+  name: "Backyard",
+  growingSeason: { start: "05-15", end: "10-01" },
+};
 const GARDEN = { ...NEW_GARDEN, seasons: [{ startsOn: "2027-05-15", endsOn: "2027-10-01" }] };
 
 beforeEach(() => {
