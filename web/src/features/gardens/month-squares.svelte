@@ -3,7 +3,9 @@
 
   type Fill = { from: number; to: number };
 
-  let { start, end }: { start: string | null; end: string | null } = $props();
+  type Props = { start: string | null; end: string | null; today?: string | null };
+
+  let { start, end, today = null }: Props = $props();
 
   const seasonFills = $derived.by((): Fill[] => {
     if (start === null || end === null) return [];
@@ -43,6 +45,11 @@
 </script>
 
 <div class="months" aria-hidden="true">
+  {#if today !== null}
+    {@const place = monthsIntoYear(today, "start of day") / MONTHS.length}
+    <div class="today" style:left="clamp(0.5rem, {place * 100}%, 100% - 0.5rem)">Today</div>
+    <div class="arrow" style:left="{place * 100}%">▼</div>
+  {/if}
   {#each MONTHS as name, month (name)}
     <div>
       <div class="square">
@@ -57,12 +64,32 @@
 
 <style>
   .months {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 2px;
     color: var(--muted-text);
     font-size: var(--small-font-size);
     text-align: center;
+  }
+
+  .today,
+  .arrow {
+    position: absolute;
+    translate: -50% 0;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .today {
+    bottom: calc(100% + 0.5rem);
+    font-size: var(--tiny-font-size);
+    font-weight: var(--bold);
+  }
+
+  .arrow {
+    bottom: 100%;
+    font-size: 0.5rem;
   }
 
   .square {

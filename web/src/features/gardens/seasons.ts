@@ -1,3 +1,5 @@
+import { monthDayOf } from "./calendar";
+
 export type Season = { startsOn: string; endsOn: string };
 
 export type SeasonStatus = "finished" | "growing-now" | "coming-up";
@@ -21,6 +23,16 @@ export function seasonYears({ startsOn, endsOn }: Season): number[] {
   const lastYear = yearOf(endsOn);
 
   return firstYear === lastYear ? [firstYear] : [firstYear, lastYear];
+}
+
+export function isOnCalendar(today: string, season: Season): boolean {
+  const [firstYear, secondYear] = seasonYears(season);
+  if (secondYear === undefined) return yearOf(today) === firstYear;
+
+  const seasonBeforeEnded = `${firstYear}-${monthDayOf(season.endsOn)}`;
+  const seasonAfterStarts = `${secondYear}-${monthDayOf(season.startsOn)}`;
+
+  return today > seasonBeforeEnded && today < seasonAfterStarts;
 }
 
 export function isSeason(value: unknown): value is Season {

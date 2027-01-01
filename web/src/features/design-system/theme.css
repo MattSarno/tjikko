@@ -18,6 +18,7 @@
   --sky: #9fd3ea;
   --sky-hover: color-mix(in srgb, var(--sky) 80%, var(--ink));
   --sun: #f6d06a;
+  --tan: #dccdb0;
   --leaf: #7fb58d;
   --pink: #f59aa8;
   --pink-hover: color-mix(in srgb, var(--pink) 85%, var(--ink));
