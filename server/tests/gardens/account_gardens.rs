@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use axum::{
     Json,
     body::{Body, to_bytes},
@@ -422,6 +424,29 @@ async fn deleted_garden_is_erased(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn garden_never_loads_half_deleted(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let backyard = created(create_garden(&pool, &fern, BACKYARD).await).await;
+
+    let mut other_device = pool.begin().await.unwrap();
+    sqlx::raw_sql(
+        "LOCK TABLE seasons;
+         DELETE FROM seasons;
+         DELETE FROM gardens;",
+    )
+    .execute(&mut *other_device)
+    .await
+    .unwrap();
+
+    let (loaded, ()) = tokio::join!(gardens(&pool, &fern), async {
+        wait_until_something_is_blocked(&pool).await;
+        other_device.commit().await.unwrap();
+    });
+
+    assert!(loaded.is_empty() || loaded == [backyard], "{loaded:?}");
+}
+
+#[sqlx::test]
 async fn late_delete_keeps_new_garden(pool: PgPool) {
     let fern = sign_in(&pool, "fern").await;
     let backyard = created(create_garden(&pool, &fern, BACKYARD).await).await;
@@ -493,6 +518,27 @@ async fn refuse_deleting_gardens(pool: &PgPool) {
     .execute(pool)
     .await
     .unwrap();
+}
+
+async fn wait_until_something_is_blocked(pool: &PgPool) {
+    for _ in 1..=500 {
+        let is_blocked: bool = sqlx::query_scalar(
+            "SELECT EXISTS (
+                 SELECT FROM pg_stat_activity
+                 WHERE datname = current_database() AND wait_event_type = 'Lock'
+             )",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+
+        if is_blocked {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+
+    panic!("nothing was blocked");
 }
 
 async fn count_rows(pool: &PgPool, table: &str) -> i64 {
