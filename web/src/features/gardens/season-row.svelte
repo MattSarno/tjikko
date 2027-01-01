@@ -1,32 +1,39 @@
 <script lang="ts">
   import { prefersReducedMotion } from "svelte/motion";
+  import AddSeasonPacket from "./add-season-packet.svelte";
   import SeasonPacket from "./season-packet.svelte";
   import type { Season } from "./seasons";
 
   type Props = {
     seasons: Season[];
-    picked: Season;
+    next: Season | null;
+    pickedSeason: Season;
     today: string;
     onpick: (season: Season) => void;
+    onadd: (season: Season) => void;
   };
 
   const NEIGHBOR_PEEK = 28;
   const WHEEL_NOTCH = 40;
 
-  let { seasons, picked, today, onpick }: Props = $props();
+  let { seasons, next, pickedSeason, today, onpick, onadd }: Props = $props();
 
   let scroller: HTMLElement;
   let hasOpened = false;
 
-  const earlier = $derived(seasons.slice(0, -1));
   const newest = $derived(seasons[seasons.length - 1]);
+  const scrolling = $derived(next ? seasons : seasons.slice(0, -1));
 
   $effect(() => {
-    const packet = scroller.children[earlier.indexOf(picked)];
+    const packet = scroller.children[scrolling.findIndex(isPicked)];
 
     if (packet instanceof HTMLElement) bringIntoView(packet);
     hasOpened = true;
   });
+
+  function isPicked(season: Season): boolean {
+    return season.startsOn === pickedSeason.startsOn;
+  }
 
   function bringIntoView(packet: HTMLElement) {
     const left = packet.offsetLeft - NEIGHBOR_PEEK;
@@ -57,37 +64,42 @@
 </script>
 
 {#snippet packet(season: Season)}
-  <SeasonPacket {season} {today} isPicked={season === picked} onpick={() => onpick(season)} />
+  <SeasonPacket {season} {today} isPicked={isPicked(season)} onpick={() => onpick(season)} />
 {/snippet}
 
 <div class="row" role="group" aria-label="Seasons">
-  <div class="earlier" bind:this={scroller} onwheel={scrollWithWheel}>
-    {#each earlier as season (season.startsOn)}
+  <div class="scrolling" bind:this={scroller} onwheel={scrollWithWheel}>
+    {#each scrolling as season (season.startsOn)}
       {@render packet(season)}
     {/each}
   </div>
-  {@render packet(newest)}
+  {#if next}
+    {@const season = next}
+    <AddSeasonPacket {season} onclick={() => onadd(season)} />
+  {:else}
+    {@render packet(newest)}
+  {/if}
 </div>
 
 <style>
   .row,
-  .earlier {
+  .scrolling {
     display: flex;
-    gap: 0.375rem;
+    gap: 0.125rem;
   }
 
   .row {
     margin-top: auto;
   }
 
-  .earlier {
+  .scrolling {
     position: relative;
     min-width: 0;
     overflow: auto hidden;
     scrollbar-width: none;
   }
 
-  .earlier:empty {
+  .scrolling:empty {
     display: none;
   }
 </style>

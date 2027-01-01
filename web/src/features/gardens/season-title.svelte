@@ -1,13 +1,6 @@
 <script lang="ts">
-  import { monthDayOf, readableDate, readableYears } from "./calendar";
-  import MonthSquares from "./month-squares.svelte";
-  import {
-    isOnCalendar,
-    seasonStatus,
-    seasonYears,
-    type Season,
-    type SeasonStatus,
-  } from "./seasons";
+  import { readableYears } from "./calendar";
+  import { seasonStatus, seasonYears, type Season, type SeasonStatus } from "./seasons";
 
   const STATUS_NAMES: Record<SeasonStatus, string> = {
     "finished": "Finished",
@@ -24,22 +17,10 @@
   {readableYears(seasonYears(season))}
   <span class={status}>{STATUS_NAMES[status]}</span>
 </h3>
-<div class="months">
-  <MonthSquares
-    start={monthDayOf(season.startsOn)}
-    end={monthDayOf(season.endsOn)}
-    today={isOnCalendar(today, season) ? monthDayOf(today) : null}
-  />
-</div>
-<p>{readableDate(season.startsOn)} to {readableDate(season.endsOn)}</p>
 
 <style>
-  h3,
-  p {
-    margin: 0;
-  }
-
   h3 {
+    margin: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -70,13 +51,5 @@
 
   .coming-up {
     background: var(--sky);
-  }
-
-  .months {
-    padding-top: 1.25rem;
-  }
-
-  p {
-    font-size: var(--small-font-size);
   }
 </style>

@@ -33,10 +33,8 @@ export function readableDate(date: string): string {
   return `${MONTHS[month - 1]} ${day}, ${year}`;
 }
 
-export function readableYears([firstYear, ...laterYears]: number[]): string {
-  const endings = laterYears.map((year) => `–${String(year).slice(-2)}`);
-
-  return `${firstYear}${endings.join("")}`;
+export function readableYears(years: number[]): string {
+  return years.join(" to ");
 }
 
 export function readableMonthDay(monthDay: string): string {
