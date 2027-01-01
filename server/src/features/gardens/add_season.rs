@@ -8,7 +8,7 @@ use sqlx::{PgConnection, PgPool};
 use super::{
     garden::can_add_season,
     garden_error::GardenError,
-    get_seasons::{GardenSeasons, load_growing_season},
+    get_seasons::{SeasonsResponse, load_growing_season},
     seasons::{Season, load_seasons, save_season},
 };
 use crate::features::{
@@ -29,7 +29,7 @@ pub async fn add_season(
     Path(garden_id): Path<i64>,
     Today(today): Today,
     Json(request): Json<AddSeasonRequest>,
-) -> Result<Json<GardenSeasons>, GardenError> {
+) -> Result<Json<SeasonsResponse>, GardenError> {
     let AddSeasonRequest { starts_on, ends_on } = request;
     let season = Season { starts_on, ends_on };
 
@@ -41,7 +41,7 @@ pub async fn add_season(
 
     growing_season.check_season(&season)?;
     if seasons.contains(&season) {
-        return Ok(Json(GardenSeasons::new(&growing_season, seasons, today)));
+        return Ok(Json(SeasonsResponse::new(&growing_season, seasons, today)));
     }
     if !can_add_season(&season, &growing_season, &seasons, today) {
         return Err(GardenError::TooFarAhead);
@@ -51,7 +51,7 @@ pub async fn add_season(
     let seasons = load_seasons(&mut transaction, garden_id).await?;
     transaction.commit().await?;
 
-    Ok(Json(GardenSeasons::new(&growing_season, seasons, today)))
+    Ok(Json(SeasonsResponse::new(&growing_season, seasons, today)))
 }
 
 async fn wait_for_other_seasons(

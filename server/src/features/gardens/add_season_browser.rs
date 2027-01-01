@@ -2,7 +2,7 @@ use axum::Json;
 use serde::Deserialize;
 
 use super::{
-    garden::can_add_season, garden_error::GardenError, get_seasons::GardenSeasons,
+    garden::can_add_season, garden_error::GardenError, get_seasons::SeasonsResponse,
     growing_season::GrowingSeason, seasons::Season,
 };
 use crate::features::time::{MonthDay, Today};
@@ -24,7 +24,7 @@ struct GrowingSeasonRequest {
 pub async fn add_season_browser(
     Today(today): Today,
     Json(request): Json<AddSeasonBrowserRequest>,
-) -> Result<Json<GardenSeasons>, GardenError> {
+) -> Result<Json<SeasonsResponse>, GardenError> {
     let AddSeasonBrowserRequest {
         growing_season,
         mut seasons,
@@ -35,7 +35,7 @@ pub async fn add_season_browser(
     growing_season.check_season(&season_to_add)?;
 
     if seasons.contains(&season_to_add) {
-        return Ok(Json(GardenSeasons::new(&growing_season, seasons, today)));
+        return Ok(Json(SeasonsResponse::new(&growing_season, seasons, today)));
     }
     if !can_add_season(&season_to_add, &growing_season, &seasons, today) {
         return Err(GardenError::TooFarAhead);
@@ -44,5 +44,5 @@ pub async fn add_season_browser(
     seasons.push(season_to_add);
     seasons.sort_by_key(|season| season.ends_on.year);
 
-    Ok(Json(GardenSeasons::new(&growing_season, seasons, today)))
+    Ok(Json(SeasonsResponse::new(&growing_season, seasons, today)))
 }

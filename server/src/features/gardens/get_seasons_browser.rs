@@ -2,7 +2,7 @@ use axum::Json;
 use serde::Deserialize;
 
 use super::{
-    garden_error::GardenError, get_seasons::GardenSeasons, growing_season::GrowingSeason,
+    garden_error::GardenError, get_seasons::SeasonsResponse, growing_season::GrowingSeason,
     seasons::Season,
 };
 use crate::features::time::{MonthDay, Today};
@@ -23,7 +23,7 @@ struct GrowingSeasonRequest {
 pub async fn get_seasons_browser(
     Today(today): Today,
     Json(request): Json<GetSeasonsBrowserRequest>,
-) -> Result<Json<GardenSeasons>, GardenError> {
+) -> Result<Json<SeasonsResponse>, GardenError> {
     let GetSeasonsBrowserRequest {
         growing_season,
         seasons,
@@ -31,5 +31,5 @@ pub async fn get_seasons_browser(
     let growing_season = GrowingSeason::new(growing_season.start, growing_season.end)?;
     growing_season.check_seasons(&seasons)?;
 
-    Ok(Json(GardenSeasons::new(&growing_season, seasons, today)))
+    Ok(Json(SeasonsResponse::new(&growing_season, seasons, today)))
 }

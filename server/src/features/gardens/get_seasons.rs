@@ -17,17 +17,22 @@ use crate::features::{
 };
 
 #[derive(Serialize)]
-pub struct GardenSeasons {
+pub struct SeasonsResponse {
     seasons: Vec<Season>,
     next: Option<Season>,
+    today: Date,
 }
 
-impl GardenSeasons {
+impl SeasonsResponse {
     pub fn new(growing_season: &GrowingSeason, seasons: Vec<Season>, today: Date) -> Self {
         let next = next_season(growing_season, &seasons, today);
         let next = can_add_season(&next, growing_season, &seasons, today).then_some(next);
 
-        Self { seasons, next }
+        Self {
+            seasons,
+            next,
+            today,
+        }
     }
 }
 
@@ -36,12 +41,12 @@ pub async fn get_seasons(
     State(pool): State<PgPool>,
     Path(garden_id): Path<i64>,
     Today(today): Today,
-) -> Result<Json<GardenSeasons>, GardenError> {
+) -> Result<Json<SeasonsResponse>, GardenError> {
     let mut database = pool.acquire().await?;
     let growing_season = load_growing_season(&mut database, user.id, garden_id).await?;
     let seasons = load_seasons(&mut database, garden_id).await?;
 
-    Ok(Json(GardenSeasons::new(&growing_season, seasons, today)))
+    Ok(Json(SeasonsResponse::new(&growing_season, seasons, today)))
 }
 
 pub async fn load_growing_season(
