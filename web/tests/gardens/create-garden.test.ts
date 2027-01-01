@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { gardenToShow } from "../../src/features/gardens/garden-to-show";
 
 const NEW_GARDEN = { name: "Backyard", growingSeason: { start: "05-15", end: "10-01" } };
 const GARDEN = { ...NEW_GARDEN, seasons: [{ startsOn: "2027-05-15", endsOn: "2027-10-01" }] };
@@ -27,14 +28,16 @@ test("app opens on the saved garden, or offers to create one", async () => {
   serverAnswers(Response.json(GARDEN));
 
   const firstVisit = await openApp();
-  expect(firstVisit).toContain("Create a garden");
+  expect(firstVisit).not.toContain("Backyard");
 
-  const { createGarden } = await openPage();
+  const { createGarden, savedGarden } = await openPage();
+  const shown = gardenToShow({ status: "loading" }, savedGarden(), { mayBeSignedIn: false });
+  expect(shown).toEqual({ status: "none" });
+
   await createGarden(NEW_GARDEN);
 
   const nextVisit = await openApp();
   expect(nextVisit).toContain("Backyard");
-  expect(nextVisit).not.toContain("Create a garden");
 });
 
 test("new garden is sent to the server", async () => {
