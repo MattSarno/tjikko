@@ -28,6 +28,7 @@
   let { oncreated, onsignedout, oncancel }: Props = $props();
 
   const seasonHintId = $props.id();
+  const browserId = crypto.randomUUID();
 
   let name = $state("");
   let start = $state<string | null>(null);
@@ -39,7 +40,7 @@
     if (start === null || end === null) return;
 
     progress = { status: "saving" };
-    const result = await createGarden({ name, growingSeason: { start, end } });
+    const result = await createGarden({ browserId, name, growingSeason: { start, end } });
 
     if (!("garden" in result)) {
       progress = result;

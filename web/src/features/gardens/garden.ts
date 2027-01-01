@@ -2,7 +2,7 @@ import { isSeason, type Season } from "./seasons";
 
 export type GrowingSeason = { start: string; end: string };
 
-export type NewGarden = { name: string; growingSeason: GrowingSeason };
+export type NewGarden = { browserId: string; name: string; growingSeason: GrowingSeason };
 
 export type Garden = NewGarden & { id?: number; seasons: Season[] };
 
@@ -11,15 +11,7 @@ export function isInAccount(garden: Garden): boolean {
 }
 
 export function isSameGarden(one: Garden, other: Garden): boolean {
-  const contents = ({ name, growingSeason, seasons }: Garden) =>
-    JSON.stringify([
-      name,
-      growingSeason.start,
-      growingSeason.end,
-      seasons.map(({ startsOn, endsOn }) => [startsOn, endsOn]),
-    ]);
-
-  return contents(one) === contents(other);
+  return one.browserId === other.browserId;
 }
 
 export function isGarden(value: unknown): value is Garden {
@@ -27,6 +19,8 @@ export function isGarden(value: unknown): value is Garden {
     typeof value === "object" &&
     value !== null &&
     (!("id" in value) || typeof value.id === "number") &&
+    "browserId" in value &&
+    typeof value.browserId === "string" &&
     "name" in value &&
     typeof value.name === "string" &&
     "growingSeason" in value &&
