@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { gardenSeasons } from "../../src/features/gardens/garden-seasons";
+
+const GROWING_SEASON = { start: "05-15", end: "10-01" };
+const SEASONS = [
+  { startsOn: "2026-05-15", endsOn: "2026-10-01" },
+  { startsOn: "2027-05-15", endsOn: "2027-10-01" },
+];
+const BROWSER_GARDEN = { name: "Backyard", growingSeason: GROWING_SEASON, seasons: SEASONS };
+const ACCOUNT_GARDEN = { id: 7, ...BROWSER_GARDEN };
+
+const ANSWER = { seasons: SEASONS, next: null, today: "2027-07-15" };
+const LOADED = { status: "loaded", seasons: SEASONS, today: "2027-07-15" };
+
+const KIRITIMATI = { name: "Pacific/Kiritimati", minutesFromUtc: "840" };
+
+beforeEach(() => {
+  vi.stubEnv("TZ", KIRITIMATI.name);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+test("account garden gets its seasons and the gardener's date", async () => {
+  const server = serverAnswers(Response.json(ANSWER));
+
+  expect(await gardenSeasons(ACCOUNT_GARDEN)).toMatchObject(LOADED);
+
+  const [address, request] = server.mock.calls[0];
+  expect(address).toBe("/api/gardens/7/seasons");
+  expect(timeZoneSent(request)).toBe(KIRITIMATI.minutesFromUtc);
+});
+
+test("browser garden gets the same without sending its name", async () => {
+  const server = serverAnswers(Response.json(ANSWER));
+
+  expect(await gardenSeasons(BROWSER_GARDEN)).toMatchObject(LOADED);
+
+  const [address, request] = server.mock.calls[0];
+  expect(address).toBe("/api/get-seasons-browser");
+  expect(timeZoneSent(request)).toBe(KIRITIMATI.minutesFromUtc);
+  expect(JSON.parse(String(request?.body))).toEqual({
+    growingSeason: GROWING_SEASON,
+    seasons: SEASONS,
+  });
+});
+
+test("failed load says what went wrong", async () => {
+  const failures = [
+    { answer: new Response(null, { status: 401 }), status: "signed-out" },
+    { answer: new Response(null, { status: 404 }), status: "deleted" },
+    { answer: new Response(null, { status: 429 }), status: "unavailable" },
+    { answer: new Response(null, { status: 500 }), status: "unavailable" },
+    { answer: new Response("<html>"), status: "unavailable" },
+    { answer: Response.json({ ...ANSWER, seasons: [] }), status: "unavailable" },
+    { answer: Response.json({ ...ANSWER, today: undefined }), status: "unavailable" },
+  ];
+
+  for (const { answer, status } of failures) {
+    serverAnswers(answer);
+    expect(await gardenSeasons(ACCOUNT_GARDEN)).toEqual({ status });
+  }
+
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+  expect(await gardenSeasons(ACCOUNT_GARDEN)).toEqual({ status: "unavailable" });
+  expect(await gardenSeasons(BROWSER_GARDEN)).toEqual({ status: "unavailable" });
+});
+
+function serverAnswers(response: Response) {
+  const server = vi.fn<typeof fetch>(async () => response.clone());
+  vi.stubGlobal("fetch", server);
+
+  return server;
+}
+
+function timeZoneSent(request?: RequestInit) {
+  return new Headers(request?.headers).get("Minutes-From-UTC");
+}
