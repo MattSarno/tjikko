@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { gardenSeasons } from "../../src/features/gardens/garden-seasons";
+import { getSeasons } from "../../src/features/gardens/get-seasons";
 
 const GROWING_SEASON = { start: "05-15", end: "10-01" };
 const SEASONS = [
@@ -26,7 +26,7 @@ afterEach(() => {
 test("account garden gets its seasons and the gardener's date", async () => {
   const server = serverAnswers(Response.json(ANSWER));
 
-  expect(await gardenSeasons(ACCOUNT_GARDEN)).toMatchObject(LOADED);
+  expect(await getSeasons(ACCOUNT_GARDEN)).toMatchObject(LOADED);
 
   const [address, request] = server.mock.calls[0];
   expect(address).toBe("/api/gardens/7/seasons");
@@ -36,7 +36,7 @@ test("account garden gets its seasons and the gardener's date", async () => {
 test("browser garden gets the same without sending its name", async () => {
   const server = serverAnswers(Response.json(ANSWER));
 
-  expect(await gardenSeasons(BROWSER_GARDEN)).toMatchObject(LOADED);
+  expect(await getSeasons(BROWSER_GARDEN)).toMatchObject(LOADED);
 
   const [address, request] = server.mock.calls[0];
   expect(address).toBe("/api/get-seasons-browser");
@@ -60,12 +60,12 @@ test("failed load says what went wrong", async () => {
 
   for (const { answer, status } of failures) {
     serverAnswers(answer);
-    expect(await gardenSeasons(ACCOUNT_GARDEN)).toEqual({ status });
+    expect(await getSeasons(ACCOUNT_GARDEN)).toEqual({ status });
   }
 
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
-  expect(await gardenSeasons(ACCOUNT_GARDEN)).toEqual({ status: "unavailable" });
-  expect(await gardenSeasons(BROWSER_GARDEN)).toEqual({ status: "unavailable" });
+  expect(await getSeasons(ACCOUNT_GARDEN)).toEqual({ status: "unavailable" });
+  expect(await getSeasons(BROWSER_GARDEN)).toEqual({ status: "unavailable" });
 });
 
 function serverAnswers(response: Response) {

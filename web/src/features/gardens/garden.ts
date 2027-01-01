@@ -1,6 +1,6 @@
-export type GrowingSeason = { start: string; end: string };
+import { isSeason, type Season } from "./seasons";
 
-export type Season = { startsOn: string; endsOn: string };
+export type GrowingSeason = { start: string; end: string };
 
 export type NewGarden = { name: string; growingSeason: GrowingSeason };
 
@@ -45,16 +45,5 @@ function isGrowingSeason(value: unknown): value is GrowingSeason {
     typeof value.start === "string" &&
     "end" in value &&
     typeof value.end === "string"
-  );
-}
-
-function isSeason(value: unknown): value is Season {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "startsOn" in value &&
-    typeof value.startsOn === "string" &&
-    "endsOn" in value &&
-    typeof value.endsOn === "string"
   );
 }
