@@ -2,7 +2,7 @@
   import { mayHaveCurrentSession } from "../accounts";
   import { Alert, Button, Field, Hint } from "../design-system";
   import { createGarden, type CreateGardenResult, type GardenProblem } from "./create-garden";
-  import { isInAccount, type Garden } from "./garden";
+  import { isSavedToAccount, type Garden } from "./garden";
   import MonthSquares from "./month-squares.svelte";
   import PacketBack from "./packet-back.svelte";
   import { pressedEscape } from "./pressed-escape";
@@ -47,7 +47,7 @@
       return;
     }
 
-    const signInEnded = mayHaveCurrentSession() && !isInAccount(result.garden);
+    const signInEnded = mayHaveCurrentSession() && !isSavedToAccount(result.garden);
     if (result.status === "created" && signInEnded) {
       onsignedout(result.garden);
     } else {

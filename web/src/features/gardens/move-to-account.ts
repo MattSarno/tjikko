@@ -1,6 +1,6 @@
 import { postJson } from "../http";
 import { GARDENS_ADDRESS } from "./create-garden";
-import { isGarden, isInAccount, type Garden } from "./garden";
+import { isGarden, isSavedToAccount, type Garden } from "./garden";
 import { forgetGarden, savedGarden } from "./saved-garden";
 import { timeZoneHeader } from "./time-zone";
 
@@ -27,7 +27,7 @@ async function finishMove(response: Response): Promise<MoveResult> {
   try {
     const garden: unknown = await response.json();
     if (!isGarden(garden)) return { status: "unavailable" };
-    if (!isInAccount(garden)) return { status: "signed-out" };
+    if (!isSavedToAccount(garden)) return { status: "signed-out" };
 
     forgetGarden();
     return { status: "moved", garden };

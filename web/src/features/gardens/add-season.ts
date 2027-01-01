@@ -1,5 +1,5 @@
 import { postJson } from "../http";
-import { isInAccount, isSameGarden, type Garden } from "./garden";
+import { isSavedToAccount, isSameGarden, type Garden } from "./garden";
 import { isSeasonsResponse, type SeasonsResponse } from "./get-seasons";
 import { savedGarden, saveGarden } from "./saved-garden";
 import type { Season } from "./seasons";
@@ -13,7 +13,7 @@ export type AddSeasonResult =
   | { status: "not-saved" };
 
 export async function addSeason(garden: Garden, season: Season): Promise<AddSeasonResult> {
-  if (isInAccount(garden)) return sendSeason(`/api/gardens/${garden.id}/seasons`, season);
+  if (isSavedToAccount(garden)) return sendSeason(`/api/gardens/${garden.id}/seasons`, season);
 
   return addToBrowserGarden(garden, season);
 }

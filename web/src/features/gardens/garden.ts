@@ -6,7 +6,7 @@ export type NewGarden = { browserId: string; name: string; growingSeason: Growin
 
 export type Garden = NewGarden & { id?: number; seasons: Season[] };
 
-export function isInAccount(garden: Garden): boolean {
+export function isSavedToAccount(garden: Garden): boolean {
   return garden.id !== undefined;
 }
 

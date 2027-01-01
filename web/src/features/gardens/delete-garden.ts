@@ -1,6 +1,6 @@
 import { accountGardens } from "./account-gardens";
 import { GARDENS_ADDRESS } from "./create-garden";
-import { isInAccount, isSameGarden, type Garden } from "./garden";
+import { isSameGarden, isSavedToAccount, type Garden } from "./garden";
 import { forgetGarden, savedGarden } from "./saved-garden";
 
 export type DeleteResult =
@@ -16,7 +16,7 @@ export async function deleteGarden(
 ): Promise<DeleteResult> {
   if (lookOf(typedName) !== lookOf(garden.name)) return { status: "wrong-name" };
 
-  if (isInAccount(garden)) {
+  if (isSavedToAccount(garden)) {
     const deleted = await deleteFromAccount(garden);
     if (deleted.status !== "deleted") return deleted;
   } else if (mayBeSignedIn) {

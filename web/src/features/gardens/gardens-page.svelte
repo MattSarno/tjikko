@@ -10,7 +10,7 @@
   import { browserGardenProblem } from "./browser-garden-problem";
   import { deleteAndTakeOver, type TakeOverResult } from "./delete-and-take-over";
   import FirstVisit from "./first-visit.svelte";
-  import { isInAccount, isSameGarden, type Garden } from "./garden";
+  import { isSameGarden, isSavedToAccount, type Garden } from "./garden";
   import { gardenToShow } from "./garden-to-show";
   import LoadingGardens from "./loading-gardens.svelte";
   import { moveToAccount } from "./move-to-account";
@@ -139,7 +139,7 @@
   }
 
   function showNewGarden(garden: Garden) {
-    if (isInAccount(garden)) {
+    if (isSavedToAccount(garden)) {
       account = { status: "loaded", gardens: [garden] };
     } else {
       browser = { status: "found", garden };

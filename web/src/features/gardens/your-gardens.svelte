@@ -2,7 +2,7 @@
   import { tick, untrack } from "svelte";
   import type { BrowserGardenProblem } from "./browser-garden-problem";
   import type { DeleteResult } from "./delete-garden";
-  import { isInAccount, isSameGarden, type Garden } from "./garden";
+  import { isSameGarden, isSavedToAccount, type Garden } from "./garden";
   import GardenNote from "./garden-note.svelte";
   import GardensCard from "./gardens-card.svelte";
   import OpenGarden from "./open-garden.svelte";
@@ -48,7 +48,9 @@
     {#snippet heading()}
       <h1>Your gardens</h1>
       {#if gardens.length === 1}
-        <p>{isInAccount(gardens[0].garden) ? "Saved to your account" : "Saved in this browser"}</p>
+        <p>
+          {isSavedToAccount(gardens[0].garden) ? "Saved to your account" : "Saved in this browser"}
+        </p>
       {/if}
     {/snippet}
     <div class="packets">
