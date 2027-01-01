@@ -322,6 +322,7 @@ async fn create_garden(
     let GrowingSeason { start, end } = growing_season;
     let garden = format!(
         r#"{{
+            "browserId": "93f2c5eb-03a7-4695-a3ee-c7a1b5b6d40a",
             "name": "Backyard",
             "growingSeason": {{ "start": "{start}", "end": "{end}" }}
         }}"#

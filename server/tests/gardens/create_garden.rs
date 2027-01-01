@@ -20,6 +20,7 @@ const WINTER: GrowingSeason = GrowingSeason::new("10-01", "04-15");
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct NewGarden<'a> {
+    browser_id: &'a str,
     name: &'a str,
     growing_season: GrowingSeason,
 }
@@ -206,6 +207,7 @@ async fn create_garden_from(
 ) -> Response {
     let unreachable_database = PgPool::connect_lazy("postgres://localhost:1/unused").unwrap();
     let garden = Json(NewGarden {
+        browser_id: "82e1b4da-f296-4584-92dd-b690a4a5c309",
         name,
         growing_season,
     });

@@ -13,33 +13,41 @@ use sqlx::PgPool;
 use crate::browser::{break_table, send, sign_in, sign_out};
 
 const BACKYARD: &str = r#"{
+    "browserId": "0b6f3c52-7a1e-4d0c-9a55-3e1f8c2d4b01",
     "name": "Backyard",
     "growingSeason": { "start": "10-01", "end": "04-05" }
 }"#;
 
 const PATIO: &str = r#"{
+    "browserId": "1c7a4d63-8b2f-4e1d-8b66-4f2a9d3e5c02",
     "name": "Patio",
     "growingSeason": { "start": "05-15", "end": "10-01" }
 }"#;
 
 const NAMELESS: &str = r#"{
+    "browserId": "2d8b5e74-9c30-4f2e-9c77-503bae4f6d03",
     "name": "",
     "growingSeason": { "start": "10-01", "end": "04-05" }
 }"#;
 
+const BACKYARD_BROWSER_ID: &str = "3e9c6f85-ad41-403f-8d88-614cbf507e04";
+
 const BACKYARD_IN_BROWSER: &str = r#"{
+    "browserId": "3e9c6f85-ad41-403f-8d88-614cbf507e04",
     "name": "Backyard",
     "growingSeason": { "start": "10-01", "end": "04-05" },
     "seasons": [{ "startsOn": "2024-10-01", "endsOn": "2025-04-05" }]
 }"#;
 
 const PATIO_IN_BROWSER: &str = r#"{
+    "browserId": "4fad7096-be52-4140-9e99-725dc0618f05",
     "name": "Patio",
     "growingSeason": { "start": "05-15", "end": "10-01" },
     "seasons": [{ "startsOn": "2025-05-15", "endsOn": "2025-10-01" }]
 }"#;
 
 const NAMELESS_IN_BROWSER: &str = r#"{
+    "browserId": "50be81a7-cf63-4251-8faa-836ed1729006",
     "name": "",
     "growingSeason": { "start": "10-01", "end": "04-05" },
     "seasons": [{ "startsOn": "2024-10-01", "endsOn": "2025-04-05" }]
@@ -49,6 +57,7 @@ const NAMELESS_IN_BROWSER: &str = r#"{
 #[serde(rename_all = "camelCase")]
 struct Garden {
     id: Option<i64>,
+    browser_id: Option<String>,
     name: String,
     growing_season: GrowingSeason,
     seasons: Vec<Season>,
@@ -185,6 +194,7 @@ async fn browser_garden_is_saved_to_account(pool: PgPool) {
 
     let gardens = gardens(&pool, &fern).await;
     assert_eq!(gardens, [saved]);
+    assert_eq!(gardens[0].browser_id.as_deref(), Some(BACKYARD_BROWSER_ID));
     assert_eq!(gardens[0].name, "Backyard");
     assert_eq!(gardens[0].growing_season, growing_season("10-01", "04-05"));
     assert_eq!(gardens[0].seasons, [season("2024-10-01", "2025-04-05")]);
@@ -224,16 +234,30 @@ async fn trying_again_never_saves_a_second_copy(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn outdated_copy_is_still_the_same_garden(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let latest = with_seasons(&[("2024-10-01", "2025-04-05"), ("2026-10-01", "2027-04-05")]);
+    let saved = created(save_browser_garden(&pool, &fern, &latest).await).await;
+
+    let outdated = with_seasons(&[("2024-10-01", "2025-04-05")]);
+    let again = created(save_browser_garden(&pool, &fern, &outdated).await).await;
+
+    assert_eq!(again, saved);
+    assert_eq!(gardens(&pool, &fern).await, [saved]);
+}
+
+#[sqlx::test]
 async fn full_account_refuses_another_garden(pool: PgPool) {
     let fern = sign_in(&pool, "fern").await;
     let backyard = created(save_browser_garden(&pool, &fern, BACKYARD_IN_BROWSER).await).await;
 
-    let other_name = BACKYARD_IN_BROWSER.replace("Backyard", "Front yard");
-    let response = save_browser_garden(&pool, &fern, &other_name).await;
-    assert_refused(response, StatusCode::CONFLICT, "account-full").await;
+    let patio = save_browser_garden(&pool, &fern, PATIO_IN_BROWSER).await;
+    assert_refused(patio, StatusCode::CONFLICT, "account-full").await;
 
-    let other_year = create_garden(&pool, &fern, BACKYARD).await;
-    assert_refused(other_year, StatusCode::CONFLICT, "account-full").await;
+    let lookalike =
+        BACKYARD_IN_BROWSER.replace(BACKYARD_BROWSER_ID, "71d0a3c9-e185-4473-81cc-a58ff394b208");
+    let response = save_browser_garden(&pool, &fern, &lookalike).await;
+    assert_refused(response, StatusCode::CONFLICT, "account-full").await;
 
     assert_eq!(gardens(&pool, &fern).await, [backyard]);
 }
@@ -281,6 +305,7 @@ async fn signed_out_browser_garden_stays_in_browser(pool: PgPool) {
 
     let garden = created(save_browser_garden(&pool, &ended, BACKYARD_IN_BROWSER).await).await;
     assert_eq!(garden.id, None);
+    assert_eq!(garden.browser_id.as_deref(), Some(BACKYARD_BROWSER_ID));
 
     let fern = sign_in(&pool, "fern").await;
     assert_eq!(gardens(&pool, &fern).await, []);
@@ -357,6 +382,17 @@ async fn browser_garden_cannot_bring_too_many_seasons(pool: PgPool) {
 
     let allowed = save_browser_garden(&pool, &fern, &with_seasons(&[current, next])).await;
     assert_eq!(created(allowed).await.seasons.len(), 2);
+}
+
+#[sqlx::test]
+async fn garden_without_browser_id_is_refused(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let garden = BACKYARD_IN_BROWSER.replace("browserId", "somethingElse");
+
+    let response = save_browser_garden(&pool, &fern, &garden).await;
+
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(gardens(&pool, &fern).await, []);
 }
 
 #[sqlx::test]
