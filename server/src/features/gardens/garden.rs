@@ -6,14 +6,16 @@ use crate::features::time::Date;
 const LONGEST_NAME: usize = 80;
 const SEASONS_AHEAD: usize = 1;
 
-#[derive(Serialize)]
+#[derive(Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct Garden {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<i64>,
     pub browser_id: String,
     pub name: GardenName,
+    #[sqlx(flatten)]
     pub growing_season: GrowingSeason,
+    #[sqlx(json)]
     pub seasons: Vec<Season>,
 }
 
