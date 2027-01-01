@@ -1,5 +1,6 @@
 import { postJson } from "../http";
-import type { Garden } from "./garden";
+import { isSavedToAccount, type Garden } from "./garden";
+import { browserCopy } from "./saved-garden";
 import { isSeason, type Season } from "./seasons";
 import { timeZoneHeader } from "./time-zone";
 
@@ -28,11 +29,12 @@ export async function getSeasons(garden: Garden): Promise<GetSeasonsResult> {
   }
 }
 
-async function askForSeasons({ id, growingSeason, seasons }: Garden): Promise<Response | null> {
-  if (id !== undefined) {
-    return fetch(`/api/gardens/${id}/seasons`, { headers: timeZoneHeader() });
+async function askForSeasons(garden: Garden): Promise<Response | null> {
+  if (isSavedToAccount(garden)) {
+    return fetch(`/api/gardens/${garden.id}/seasons`, { headers: timeZoneHeader() });
   }
 
+  const { growingSeason, seasons } = browserCopy(garden) ?? garden;
   const browserGarden = { growingSeason, seasons };
   const posted = await postJson("/api/get-seasons-browser", browserGarden, timeZoneHeader());
 

@@ -1,4 +1,4 @@
-import { isGarden, type Garden } from "./garden";
+import { isGarden, isSameGarden, type Garden } from "./garden";
 
 const STORAGE_KEY = "garden";
 
@@ -15,6 +15,13 @@ export function savedGarden(): SavedGarden {
   } catch {
     return { status: "none" };
   }
+}
+
+export function browserCopy(garden: Garden): Garden | null {
+  const browser = savedGarden();
+  if (browser.status === "none" || !isSameGarden(browser.garden, garden)) return null;
+
+  return browser.garden;
 }
 
 export function saveGarden(garden: Garden): SaveResult {

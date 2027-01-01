@@ -54,6 +54,17 @@ test("browser garden gets the same", async () => {
   });
 });
 
+test("browser garden includes seasons added since the page opened", async () => {
+  const latest = { ...BROWSER_GARDEN, seasons: [...SEASONS, NEXT] };
+  vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(latest) });
+  const server = serverAnswers(Response.json(ANSWER));
+
+  await getSeasons(BROWSER_GARDEN);
+
+  const [, request] = server.mock.calls[0];
+  expect(JSON.parse(String(request?.body))).toMatchObject({ seasons: latest.seasons });
+});
+
 test("no season is offered when the server has none to add", async () => {
   serverAnswers(Response.json({ ...ANSWER, next: null }));
 

@@ -1,7 +1,7 @@
 import { postJson } from "../http";
-import { isSavedToAccount, isSameGarden, type Garden } from "./garden";
+import { isSavedToAccount, type Garden } from "./garden";
 import { isSeasonsResponse, type SeasonsResponse } from "./get-seasons";
-import { savedGarden, saveGarden } from "./saved-garden";
+import { browserCopy, saveGarden } from "./saved-garden";
 import type { Season } from "./seasons";
 import { timeZoneHeader } from "./time-zone";
 
@@ -32,13 +32,6 @@ async function addToBrowserGarden(garden: Garden, season: Season): Promise<AddSe
 
   const { status } = saveGarden({ ...latest, seasons: result.seasons });
   return status === "saved" ? result : { status };
-}
-
-function browserCopy(garden: Garden): Garden | null {
-  const browser = savedGarden();
-  if (browser.status === "none" || !isSameGarden(browser.garden, garden)) return null;
-
-  return browser.garden;
 }
 
 async function sendSeason(address: string, request: object): Promise<AddSeasonResult> {
