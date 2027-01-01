@@ -3,8 +3,10 @@ import type { Garden } from "./garden";
 import { isSeason, type Season } from "./seasons";
 import { timeZoneHeader } from "./time-zone";
 
+export type SeasonsResponse = { seasons: Season[]; next: Season | null; today: string };
+
 export type GetSeasonsResult =
-  | { status: "loaded"; seasons: Season[]; today: string }
+  | ({ status: "loaded" } & SeasonsResponse)
   | { status: "signed-out" }
   | { status: "deleted" }
   | { status: "unavailable" };
@@ -18,9 +20,9 @@ export async function getSeasons(garden: Garden): Promise<GetSeasonsResult> {
     if (!response?.ok) return { status: "unavailable" };
 
     const body: unknown = await response.json();
-    if (!hasSeasons(body)) return { status: "unavailable" };
+    if (!isSeasonsResponse(body)) return { status: "unavailable" };
 
-    return { status: "loaded", seasons: body.seasons, today: body.today };
+    return { status: "loaded", ...body };
   } catch {
     return { status: "unavailable" };
   }
@@ -37,7 +39,7 @@ async function askForSeasons({ id, growingSeason, seasons }: Garden): Promise<Re
   return posted.status === "responded" ? posted.response : null;
 }
 
-function hasSeasons(body: unknown): body is { seasons: Season[]; today: string } {
+export function isSeasonsResponse(body: unknown): body is SeasonsResponse {
   return (
     typeof body === "object" &&
     body !== null &&
@@ -45,6 +47,8 @@ function hasSeasons(body: unknown): body is { seasons: Season[]; today: string }
     Array.isArray(body.seasons) &&
     body.seasons.length > 0 &&
     body.seasons.every(isSeason) &&
+    "next" in body &&
+    (body.next === null || isSeason(body.next)) &&
     "today" in body &&
     typeof body.today === "string"
   );
