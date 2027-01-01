@@ -108,11 +108,13 @@
   }
 
   .title {
-    min-height: 2.5rem;
+    min-height: var(--big-font-size);
   }
 
   .two-years {
-    min-height: calc(4.0625rem + 2 * var(--chunky-outline));
+    min-height: calc(
+      var(--big-font-size) + 0.25rem + 1.5 * var(--small-font-size) + 2 * var(--chunky-outline)
+    );
   }
 
   .months {

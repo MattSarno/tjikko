@@ -29,6 +29,7 @@
   --tiny-font-size: 0.75rem;
   --small-font-size: 0.875rem;
   --large-font-size: 1.25rem;
+  --big-font-size: 2.5rem;
   --huge-font-size: clamp(2.25rem, 6vw, 4rem);
   --bold: 600;
   --extra-bold: 800;

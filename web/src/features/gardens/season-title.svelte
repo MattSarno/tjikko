@@ -25,7 +25,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem 0.75rem;
-    font-size: 2.5rem;
+    font-size: var(--big-font-size);
     font-weight: var(--extra-bold);
     line-height: 1;
   }
