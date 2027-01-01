@@ -10,9 +10,10 @@ use axum::{
     response::Response,
 };
 use serde::{Deserialize, de::DeserializeOwned};
+use server::features::time::Clock;
 use sqlx::PgPool;
 
-use crate::browser::{break_table, send_on, sign_in, sign_out};
+use crate::browser::{break_table, send_at, send_on, sign_in, sign_out};
 
 const SUMMER: GrowingSeason = GrowingSeason {
     start: "05-15",
@@ -31,6 +32,8 @@ const SUMMER_2030: Season = Season::new("2030-05-15", "2030-10-01");
 const JULY_2027: &str = "2027-07-15";
 const DAY_BEFORE_SUMMER_2028: &str = "2028-05-14";
 const FIRST_DAY_OF_SUMMER_2028: &str = "2028-05-15";
+
+const DENVER: &str = "-360";
 
 const RIDICULOUS_AMOUNT: usize = 20;
 
@@ -62,6 +65,11 @@ impl Season {
 }
 
 #[derive(Deserialize)]
+struct SeasonsToday {
+    today: String,
+}
+
+#[derive(Deserialize)]
 struct SavedGarden {
     id: i64,
 }
@@ -83,6 +91,22 @@ async fn gardener_adds_their_next_season(pool: PgPool) {
     let added = loaded(add_season(&pool, &fern, garden, SUMMER_2028, JULY_2027).await).await;
     assert_eq!(added.seasons, [SUMMER_2027, SUMMER_2028]);
     assert_eq!(seasons(&pool, &fern, garden, JULY_2027).await, added);
+}
+
+#[sqlx::test]
+async fn seasons_come_with_the_gardeners_date(pool: PgPool) {
+    let fern = sign_in(&pool, "fern").await;
+    let garden = create_garden(&pool, &fern, SUMMER, JULY_2027).await;
+
+    let request = Request::get(format!("/api/gardens/{garden}/seasons"))
+        .header(COOKIE, fern)
+        .header("Minutes-From-UTC", DENVER)
+        .body(Body::empty())
+        .unwrap();
+    let already_october_2_in_utc = Clock::stopped_at("2027-10-02", 5).unwrap();
+    let response = send_at(already_october_2_in_utc, &pool, request).await;
+
+    assert_eq!(read::<SeasonsToday>(response).await.today, "2027-10-01");
 }
 
 #[sqlx::test]
