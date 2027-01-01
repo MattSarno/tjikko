@@ -15,7 +15,7 @@
   <MonthSquares {...garden.growingSeason} />
   <p>
     <strong>First season</strong><br />
-    {readableDate(firstSeason.start)} to {readableDate(firstSeason.end)}
+    {readableDate(firstSeason.startsOn)} to {readableDate(firstSeason.endsOn)}
   </p>
   {@render children?.()}
 </PacketBack>

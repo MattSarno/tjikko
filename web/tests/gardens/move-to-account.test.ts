@@ -3,9 +3,10 @@ import { moveToAccount } from "../../src/features/gardens/move-to-account";
 import { savedGarden, saveGarden } from "../../src/features/gardens/saved-garden";
 
 const GARDEN = {
+  browserId: "backyard",
   name: "Backyard",
   growingSeason: { start: "05-15", end: "10-01" },
-  seasons: [{ start: "2024-05-15", end: "2024-10-01" }],
+  seasons: [{ startsOn: "2024-05-15", endsOn: "2024-10-01" }],
 };
 const ACCOUNT_GARDEN = { id: 1, ...GARDEN };
 

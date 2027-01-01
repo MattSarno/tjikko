@@ -9,6 +9,7 @@ use axum::{
     },
     response::Response,
 };
+use server::features::time::Clock;
 use sqlx::{
     PgPool,
     postgres::{PgConnectOptions, PgPoolOptions},
@@ -192,7 +193,13 @@ async fn unidentified_visitors_share_one_limit(pool: PgPool) {
 #[sqlx::test]
 async fn address_header_is_not_trusted_without_setting(pool: PgPool) {
     let neon = PretendNeon::start().await;
-    let app = server::app(pool, TRUSTED_WEBSITE.to_string(), neon.url.clone(), None);
+    let app = server::app(
+        pool,
+        TRUSTED_WEBSITE.to_string(),
+        neon.url.clone(),
+        None,
+        Clock::Real,
+    );
 
     ask_for_ten_people(&app, "192.0.2.1").await;
 
@@ -393,6 +400,7 @@ fn app(pool: &PgPool, neon: &PretendNeon) -> Router {
         TRUSTED_WEBSITE.to_string(),
         neon.url.clone(),
         Some(ADDRESS_HEADER.to_string()),
+        Clock::Real,
     )
 }
 

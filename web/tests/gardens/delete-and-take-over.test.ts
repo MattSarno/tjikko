@@ -3,11 +3,12 @@ import { deleteAndTakeOver } from "../../src/features/gardens/delete-and-take-ov
 import { savedGarden, saveGarden } from "../../src/features/gardens/saved-garden";
 
 const BACKYARD = {
+  browserId: "backyard",
   name: "Backyard",
   growingSeason: { start: "05-15", end: "10-01" },
-  seasons: [{ start: "2027-05-15", end: "2027-10-01" }],
+  seasons: [{ startsOn: "2027-05-15", endsOn: "2027-10-01" }],
 };
-const PATIO = { ...BACKYARD, name: "Patio" };
+const PATIO = { ...BACKYARD, browserId: "patio", name: "Patio" };
 const ACCOUNT_BACKYARD = { id: 7, ...BACKYARD };
 const ACCOUNT_PATIO = { id: 8, ...PATIO };
 

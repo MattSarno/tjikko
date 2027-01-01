@@ -10,8 +10,8 @@
   import DeletePopup from "./delete-popup.svelte";
   import FlippingPacket from "./flipping-packet.svelte";
   import type { Garden } from "./garden";
+  import GardenBack from "./garden-back.svelte";
   import GardenFront from "./garden-front.svelte";
-  import GardenPacket from "./garden-packet.svelte";
   import { pressedEscape } from "./pressed-escape";
 
   type Props = {
@@ -107,7 +107,7 @@
           <GardenFront {garden} />
         {/snippet}
         {#snippet back()}
-          <GardenPacket {garden} />
+          <div class="garden-back"><GardenBack {garden} /></div>
         {/snippet}
       </FlippingPacket>
     </div>
@@ -185,5 +185,13 @@
 
   .growing .packet {
     position: absolute;
+  }
+
+  .garden-back {
+    height: 100%;
+  }
+
+  .growing .garden-back {
+    contain: size;
   }
 </style>

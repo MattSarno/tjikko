@@ -1,11 +1,13 @@
-use serde::{Deserialize, Serialize};
+use std::ops::RangeInclusive;
 
-use super::{
-    calendar::{Date, MonthDay},
-    garden_error::GardenError,
-};
+use serde::Serialize;
 
-#[derive(PartialEq, Serialize, sqlx::FromRow)]
+use super::{garden_error::GardenError, seasons::Season};
+use crate::features::time::{Date, MonthDay};
+
+const YEARS_ALLOWED: RangeInclusive<u32> = 2000..=9998;
+
+#[derive(Serialize, sqlx::FromRow)]
 pub struct GrowingSeason {
     #[sqlx(rename = "growing_season_start", try_from = "String")]
     pub start: MonthDay,
@@ -14,15 +16,34 @@ pub struct GrowingSeason {
 }
 
 impl GrowingSeason {
-    pub fn parse(dates: &Dates) -> Result<Self, GardenError> {
-        let start = MonthDay::parse_yearly(&dates.start).ok_or(GardenError::StartNotAllowed)?;
-        let end = MonthDay::parse_yearly(&dates.end).ok_or(GardenError::EndNotAllowed)?;
-
+    pub fn new(start: MonthDay, end: MonthDay) -> Result<Self, GardenError> {
         if start == end {
             return Err(GardenError::DatesAreTheSame);
         }
 
         Ok(Self { start, end })
+    }
+
+    pub fn check_season(&self, season: &Season) -> Result<(), GardenError> {
+        let is_allowed = YEARS_ALLOWED.contains(&season.ends_on.year)
+            && *season == self.season_for(season.ends_on);
+
+        is_allowed
+            .then_some(())
+            .ok_or(GardenError::SeasonNotAllowed)
+    }
+
+    pub fn check_seasons(&self, seasons: &[Season]) -> Result<(), GardenError> {
+        for season in seasons {
+            self.check_season(season)?;
+        }
+
+        let in_order = seasons.is_sorted_by(|earlier, later| earlier.ends_on < later.ends_on);
+        if seasons.is_empty() || !in_order {
+            return Err(GardenError::SeasonNotAllowed);
+        }
+
+        Ok(())
     }
 
     pub fn season_for(&self, today: Date) -> Season {
@@ -41,28 +62,14 @@ impl GrowingSeason {
         };
 
         Season {
-            start: Date {
+            starts_on: Date {
                 year: start_year,
                 month_day: self.start,
             },
-            end: Date {
+            ends_on: Date {
                 year: end_year,
                 month_day: self.end,
             },
         }
     }
-}
-
-#[derive(PartialEq, Serialize, sqlx::FromRow)]
-pub struct Season {
-    #[sqlx(rename = "starts_on", try_from = "String")]
-    pub start: Date,
-    #[sqlx(rename = "ends_on", try_from = "String")]
-    pub end: Date,
-}
-
-#[derive(Deserialize)]
-pub struct Dates {
-    pub start: String,
-    pub end: String,
 }

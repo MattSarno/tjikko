@@ -2,7 +2,7 @@
   import { mayHaveCurrentSession } from "../accounts";
   import { Alert, Button, Field, Hint } from "../design-system";
   import { createGarden, type CreateGardenResult, type GardenProblem } from "./create-garden";
-  import { isInAccount, type Garden } from "./garden";
+  import { isSavedToAccount, type Garden } from "./garden";
   import MonthSquares from "./month-squares.svelte";
   import PacketBack from "./packet-back.svelte";
   import { pressedEscape } from "./pressed-escape";
@@ -22,15 +22,13 @@
     "name-missing": "Give your garden a name.",
     "name-too-long": `Keep the name to ${LONGEST_NAME} characters.`,
     "name-has-control-characters": "The name has characters we can't use. Try typing it again.",
-    "start-not-allowed": "Pick a different day for your season to start.",
-    "end-not-allowed": "Pick a different day for your season to end.",
     "dates-are-the-same": "Your season can't start and end on the same day.",
-    "today-not-allowed": "Your device's date looks wrong. Fix it and try again.",
   };
 
   let { oncreated, onsignedout, oncancel }: Props = $props();
 
   const seasonHintId = $props.id();
+  const browserId = crypto.randomUUID();
 
   let name = $state("");
   let start = $state<string | null>(null);
@@ -42,14 +40,14 @@
     if (start === null || end === null) return;
 
     progress = { status: "saving" };
-    const result = await createGarden({ name, growingSeason: { start, end } }, new Date());
+    const result = await createGarden({ browserId, name, growingSeason: { start, end } });
 
     if (!("garden" in result)) {
       progress = result;
       return;
     }
 
-    const signInEnded = mayHaveCurrentSession() && !isInAccount(result.garden);
+    const signInEnded = mayHaveCurrentSession() && !isSavedToAccount(result.garden);
     if (result.status === "created" && signInEnded) {
       onsignedout(result.garden);
     } else {

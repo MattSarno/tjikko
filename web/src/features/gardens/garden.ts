@@ -1,23 +1,17 @@
-export type Season = { start: string; end: string };
+import { isSeason, type Season } from "./seasons";
 
-export type NewGarden = { name: string; growingSeason: Season };
+export type GrowingSeason = { start: string; end: string };
+
+export type NewGarden = { browserId: string; name: string; growingSeason: GrowingSeason };
 
 export type Garden = NewGarden & { id?: number; seasons: Season[] };
 
-export function isInAccount(garden: Garden): boolean {
+export function isSavedToAccount(garden: Garden): boolean {
   return garden.id !== undefined;
 }
 
 export function isSameGarden(one: Garden, other: Garden): boolean {
-  const contents = ({ name, growingSeason, seasons }: Garden) =>
-    JSON.stringify([
-      name,
-      growingSeason.start,
-      growingSeason.end,
-      seasons.map(({ start, end }) => [start, end]),
-    ]);
-
-  return contents(one) === contents(other);
+  return one.browserId === other.browserId;
 }
 
 export function isGarden(value: unknown): value is Garden {
@@ -25,17 +19,19 @@ export function isGarden(value: unknown): value is Garden {
     typeof value === "object" &&
     value !== null &&
     (!("id" in value) || typeof value.id === "number") &&
+    "browserId" in value &&
+    typeof value.browserId === "string" &&
     "name" in value &&
     typeof value.name === "string" &&
     "growingSeason" in value &&
-    isSeason(value.growingSeason) &&
+    isGrowingSeason(value.growingSeason) &&
     "seasons" in value &&
     Array.isArray(value.seasons) &&
     value.seasons.every(isSeason)
   );
 }
 
-function isSeason(value: unknown): value is Season {
+function isGrowingSeason(value: unknown): value is GrowingSeason {
   return (
     typeof value === "object" &&
     value !== null &&

@@ -3,16 +3,18 @@ import { deleteGarden } from "../../src/features/gardens/delete-garden";
 import { savedGarden, saveGarden } from "../../src/features/gardens/saved-garden";
 
 const BACKYARD = {
+  browserId: "backyard",
   name: "Backyard",
   growingSeason: { start: "05-15", end: "10-01" },
-  seasons: [{ start: "2027-05-15", end: "2027-10-01" }],
+  seasons: [{ startsOn: "2027-05-15", endsOn: "2027-10-01" }],
 };
-const LAST_YEARS_BACKYARD = {
+const LOOKALIKE = { ...BACKYARD, browserId: "lookalike" };
+const PATIO = { ...BACKYARD, browserId: "patio", name: "Patio" };
+const ACCOUNT_BACKYARD = {
+  id: 7,
   ...BACKYARD,
-  seasons: [{ start: "2026-05-15", end: "2026-10-01" }],
+  seasons: [...BACKYARD.seasons, { startsOn: "2028-05-15", endsOn: "2028-10-01" }],
 };
-const PATIO = { ...BACKYARD, name: "Patio" };
-const ACCOUNT_BACKYARD = { id: 7, ...BACKYARD };
 
 const SIGNED_IN = { mayBeSignedIn: true };
 const NEVER_SIGNED_IN = { mayBeSignedIn: false };
@@ -26,7 +28,7 @@ afterEach(() => {
 });
 
 test("account's garden is deleted and a different browser garden stays", async () => {
-  for (const other of [PATIO, LAST_YEARS_BACKYARD]) {
+  for (const other of [PATIO, LOOKALIKE]) {
     saveGarden(other);
     const server = serverAnswers(204);
 
@@ -81,7 +83,7 @@ test("old tab cannot delete a newer browser garden", async () => {
   for (const newer of [PATIO, BACKYARD]) {
     saveGarden(newer);
 
-    const deleted = await deleteGarden(LAST_YEARS_BACKYARD, "Backyard", NEVER_SIGNED_IN);
+    const deleted = await deleteGarden(LOOKALIKE, "Backyard", NEVER_SIGNED_IN);
     expect(deleted).toEqual({ status: "deleted" });
     expect(savedGarden()).toEqual({ status: "found", garden: newer });
   }
@@ -128,7 +130,7 @@ test("browser garden that is also in the account is deleted from both", async ()
 
 test("deleting a browser garden leaves the account's other garden alone", async () => {
   saveGarden(BACKYARD);
-  const server = accountHolds([{ id: 8, ...LAST_YEARS_BACKYARD }]);
+  const server = accountHolds([{ id: 8, ...LOOKALIKE }]);
 
   expect(await deleteGarden(BACKYARD, "Backyard", SIGNED_IN)).toEqual({ status: "deleted" });
   expect(server).not.toHaveBeenCalledWith(expect.anything(), { method: "DELETE" });

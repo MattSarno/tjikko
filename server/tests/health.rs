@@ -2,6 +2,7 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
 };
+use server::features::time::Clock;
 use sqlx::PgPool;
 use tower::ServiceExt;
 
@@ -13,6 +14,7 @@ async fn health_returns_ok() {
         "http://localhost:5173".to_string(),
         "http://localhost:1/unused".to_string(),
         None,
+        Clock::Real,
     )
     .oneshot(Request::get("/health").body(Body::empty()).unwrap())
     .await

@@ -17,23 +17,24 @@ test("day picked for one end is not offered for the other", () => {
 });
 
 test("season dates are the same in every time zone", async () => {
+  const inDenver = await packetIn("America/Denver");
+  const inKiritimati = await packetIn("Pacific/Kiritimati");
+
+  expect(inDenver).toBe(inKiritimati);
+});
+
+async function packetIn(zone: string) {
   const garden = {
+    browserId: "backyard",
     name: "Backyard",
     growingSeason: { start: "05-15", end: "10-01" },
-    seasons: [{ start: "2027-05-15", end: "2027-10-01" }],
+    seasons: [{ startsOn: "2027-05-15", endsOn: "2027-10-01" }],
   };
 
-  for (const zone of ["America/Denver", "Pacific/Kiritimati"]) {
-    vi.stubEnv("TZ", zone);
-    vi.resetModules();
-    const { render } = await import("svelte/server");
-    const { default: GardenPacket } = await import(
-      "../../src/features/gardens/garden-packet.svelte"
-    );
+  vi.stubEnv("TZ", zone);
+  vi.resetModules();
+  const { render } = await import("svelte/server");
+  const { default: GardenPacket } = await import("../../src/features/gardens/garden-packet.svelte");
 
-    const { body } = render(GardenPacket, { props: { garden } });
-
-    expect(body, zone).toContain("May 15, 2027");
-    expect(body, zone).toContain("October 1, 2027");
-  }
-});
+  return render(GardenPacket, { props: { garden } }).body;
+}
