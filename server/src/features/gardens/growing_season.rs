@@ -7,7 +7,7 @@ use crate::features::time::{Date, MonthDay};
 
 const YEARS_ALLOWED: RangeInclusive<u32> = 2000..=9998;
 
-#[derive(PartialEq, Serialize, sqlx::FromRow)]
+#[derive(Serialize, sqlx::FromRow)]
 pub struct GrowingSeason {
     #[sqlx(rename = "growing_season_start", try_from = "String")]
     pub start: MonthDay,

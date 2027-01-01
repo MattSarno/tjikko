@@ -19,6 +19,7 @@ const GARDENS_PER_ACCOUNT: usize = 1;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveGardenRequest {
+    browser_id: String,
     name: String,
     growing_season: GrowingSeasonRequest,
     seasons: Option<Vec<Season>>,
@@ -65,6 +66,7 @@ fn check_garden(request: SaveGardenRequest, today: Date) -> Result<Garden, Garde
 
     Ok(Garden {
         id: None,
+        browser_id: request.browser_id,
         name,
         growing_season,
         seasons,
@@ -80,25 +82,25 @@ async fn add_to_account(
     wait_for_other_saves(&mut transaction, user_id).await?;
 
     let saved_gardens = load_gardens(&mut transaction, user_id).await?;
-    for saved in &saved_gardens {
-        if saved.is_same_as(&garden) {
-            return Ok(Garden {
-                id: saved.id,
-                ..garden
-            });
+    let account_is_full = saved_gardens.len() >= GARDENS_PER_ACCOUNT;
+
+    for saved in saved_gardens {
+        if saved.browser_id == garden.browser_id {
+            return Ok(saved);
         }
     }
 
-    if saved_gardens.len() >= GARDENS_PER_ACCOUNT {
+    if account_is_full {
         return Err(GardenError::AccountFull);
     }
 
     let garden_id: i64 = sqlx::query_scalar(
-        "INSERT INTO gardens (user_id, name, growing_season_start, growing_season_end)
-         VALUES ($1, $2, $3, $4)
+        "INSERT INTO gardens (user_id, browser_id, name, growing_season_start, growing_season_end)
+         VALUES ($1, $2, $3, $4, $5)
          RETURNING id",
     )
     .bind(user_id)
+    .bind(&garden.browser_id)
     .bind(&garden.name)
     .bind(garden.growing_season.start.to_string())
     .bind(garden.growing_season.end.to_string())

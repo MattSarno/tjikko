@@ -11,20 +11,13 @@ const SEASONS_AHEAD: usize = 1;
 pub struct Garden {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<i64>,
+    pub browser_id: String,
     pub name: GardenName,
     pub growing_season: GrowingSeason,
     pub seasons: Vec<Season>,
 }
 
-impl Garden {
-    pub fn is_same_as(&self, other: &Self) -> bool {
-        self.name == other.name
-            && self.growing_season == other.growing_season
-            && self.seasons == other.seasons
-    }
-}
-
-#[derive(PartialEq, Serialize, sqlx::Type)]
+#[derive(Serialize, sqlx::Type)]
 #[sqlx(transparent)]
 pub struct GardenName(String);
 
