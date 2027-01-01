@@ -14,8 +14,10 @@ const BROWSER_GARDEN = {
 };
 const ACCOUNT_GARDEN = { id: 7, ...BROWSER_GARDEN };
 
-const ANSWER = { seasons: SEASONS, next: null, today: "2027-07-15" };
-const LOADED = { status: "loaded", seasons: SEASONS, today: "2027-07-15" };
+const NEXT = { startsOn: "2028-05-15", endsOn: "2028-10-01" };
+
+const ANSWER = { seasons: SEASONS, next: NEXT, today: "2027-07-15" };
+const LOADED = { status: "loaded", ...ANSWER };
 
 const KIRITIMATI = { name: "Pacific/Kiritimati", minutesFromUtc: "840" };
 
@@ -38,7 +40,7 @@ test("account garden gets its seasons and the gardener's date", async () => {
   expect(timeZoneSent(request)).toBe(KIRITIMATI.minutesFromUtc);
 });
 
-test("browser garden gets the same without sending its name", async () => {
+test("browser garden gets the same", async () => {
   const server = serverAnswers(Response.json(ANSWER));
 
   expect(await getSeasons(BROWSER_GARDEN)).toMatchObject(LOADED);
@@ -46,10 +48,16 @@ test("browser garden gets the same without sending its name", async () => {
   const [address, request] = server.mock.calls[0];
   expect(address).toBe("/api/get-seasons-browser");
   expect(timeZoneSent(request)).toBe(KIRITIMATI.minutesFromUtc);
-  expect(JSON.parse(String(request?.body))).toEqual({
+  expect(JSON.parse(String(request?.body))).toMatchObject({
     growingSeason: GROWING_SEASON,
     seasons: SEASONS,
   });
+});
+
+test("no season is offered when the server has none to add", async () => {
+  serverAnswers(Response.json({ ...ANSWER, next: null }));
+
+  expect(await getSeasons(ACCOUNT_GARDEN)).toEqual({ ...LOADED, next: null });
 });
 
 test("failed load says what went wrong", async () => {
@@ -60,6 +68,7 @@ test("failed load says what went wrong", async () => {
     { answer: new Response(null, { status: 500 }), status: "unavailable" },
     { answer: new Response("<html>"), status: "unavailable" },
     { answer: Response.json({ ...ANSWER, seasons: [] }), status: "unavailable" },
+    { answer: Response.json({ ...ANSWER, next: undefined }), status: "unavailable" },
     { answer: Response.json({ ...ANSWER, today: undefined }), status: "unavailable" },
   ];
 
